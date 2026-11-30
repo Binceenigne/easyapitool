@@ -330,7 +330,8 @@ class ImageFilesMixin:
             for original in originals:
                 source = Path(str(original["path"])).resolve()
                 suffix = source.suffix.lower() or ".png"
-                target = set_directory / f"image-{int(original['itemIndex']) + 1:02d}{suffix}"
+                variant = "-native" if original.get("variant") == "native" else ""
+                target = set_directory / f"image-{int(original['itemIndex']) + 1:02d}{variant}{suffix}"
                 shutil.copy2(source, target)
                 exported += 1
         return {

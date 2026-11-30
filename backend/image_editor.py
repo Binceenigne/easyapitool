@@ -27,7 +27,7 @@ from typing import Any, Callable
 from PIL import Image
 
 from .network_log import log_network_error, new_network_request_id
-from .pixel_grid import pixel_grid_options, recover_pixel_grid
+from .pixel_grid import LONGEST_EDGES, pixel_grid_options, prepare_pixel_grid_outputs
 from .transport import open_request, transport_details
 from mirra_agents.retry import ProviderResponseError, safe_text
 
@@ -66,6 +66,14 @@ def image_resolution_for_size(size: Any, selected: Any = "") -> str:
         longest = max(int(value) for value in match.groups())
         return "uhd" if longest > 2560 else "hd" if longest > 1536 else "sd"
     return selected if isinstance(selected, str) and selected in {"sd", "hd", "uhd"} else ""
+
+
+def pixel_native_result(path: Path, width: int, height: int, preview_uri: str = "") -> dict[str, Any]:
+    return {
+        "path": str(path), "uri": path.as_uri(), "previewPath": str(path), "previewUri": preview_uri,
+        "width": width, "height": height, "actualSize": f"{width}x{height}",
+        "format": path.suffix.lstrip("."), "sizeBytes": path.stat().st_size, "pixelGrid": True,
+    }
 
 
 def svg_size(image_bytes: bytes) -> tuple[int, int] | None:
@@ -1043,6 +1051,21 @@ class ImageSessionStore:
                 "actualSize": str(result.get("actualSize") or ""),
                 "quality": str(result.get("quality") or ""),
             }
+            native_result = None
+            if native := result.get("pixelNative"):
+                native_source = Path(native["path"])
+                native_path = output_dir / f"{original_path.stem}-native{native_source.suffix}"
+                shutil.copy2(native_source, native_path)
+                item_data["pixelNative"] = {
+                    "original": native_path.relative_to(self._session_dir(clean_session_id)).as_posix(),
+                    "width": native["width"], "height": native["height"],
+                }
+                native_result = pixel_native_result(native_path, native["width"], native["height"], native["previewUri"])
+            if preserved := result.get("pixelSourcePath"):
+                model_source = Path(preserved)
+                source_copy = output_dir / f"{original_path.stem}-source{model_source.suffix}"
+                shutil.copy2(model_source, source_copy)
+                item_data["pixelSource"] = source_copy.relative_to(self._session_dir(clean_session_id)).as_posix()
             asset = self._register_asset_locked(
                 manifest,
                 clean_session_id,
@@ -1063,7 +1086,8 @@ class ImageSessionStore:
             round_data["items"][item_index] = item_data
             self._write_manifest(manifest)
             return {
-                **result,
+                **{key: value for key, value in result.items() if key != "pixelSourcePath"},
+                **({"pixelNative": native_result} if native_result else {}),
                 "assetId": str(item_data.get("assetId") or ""),
                 "path": str(original_path),
                 "uri": original_path.as_uri(),
@@ -1285,6 +1309,13 @@ class ImageSessionStore:
                             "setId": str(round_data.get("setId") or ""),
                             "roundNumber": int(round_data.get("roundNumber") or 0),
                         }
+                        native = item_data.get("pixelNative")
+                        if isinstance(native, dict):
+                            native_path = (session_dir / str(native.get("original") or "")).resolve()
+                            if native_path.is_relative_to(session_dir.resolve()) and native_path.is_file():
+                                result["pixelNative"] = pixel_native_result(
+                                    native_path, int(native.get("width") or 0), int(native.get("height") or 0)
+                                )
                         items.append(
                             {
                                 "itemIndex": item_index,
@@ -1376,6 +1407,14 @@ class ImageSessionStore:
                         "suffix": original_path.suffix.lower(),
                     }
                 )
+                native = item_data.get("pixelNative")
+                if isinstance(native, dict):
+                    native_path = (session_dir / str(native.get("original") or "")).resolve()
+                    if native_path.is_relative_to(round_dir) and native_path.is_file():
+                        originals.append({
+                            "itemIndex": int(item_data.get("itemIndex") or 0),
+                            "path": str(native_path), "suffix": native_path.suffix.lower(), "variant": "native",
+                        })
             return originals
 
     def folder_for_set(self, session_id: str, set_id: str = "") -> Path:
@@ -1529,6 +1568,7 @@ class ImageGenerationRequest:
     stream: bool
     partial_images: int
     pixel_art: tuple[int, int] | None = None
+    pixel_longest_edge: int = 1536
 
 
 def _number(value: Any, default: float) -> float:
@@ -1695,6 +1735,7 @@ def prepare_image_generation(
         fields["output_compression"] = 75
     if stream:
         fields["partial_images"] = partial_images
+    resolution = image_resolution_for_size("", clean_options.get("resolution")) or image_resolution_for_size(size)
     return ImageGenerationRequest(
         prompt=clean_prompt,
         image_paths=tuple(valid_paths),
@@ -1708,6 +1749,7 @@ def prepare_image_generation(
         stream=stream,
         partial_images=partial_images,
         pixel_art=pixel_grid_options(clean_options.get("pixelArt"), output_format),
+        pixel_longest_edge=LONGEST_EDGES.get(resolution, LONGEST_EDGES["sd"]),
     )
 
 
@@ -2233,8 +2275,13 @@ class ImageGenerationService:
             result_bytes = base64.b64decode(image_data, validate=True)
         except binascii.Error as exc:
             raise RuntimeError("生图接口返回了无效图片数据") from exc
+        pixel_outputs = None
         if request.pixel_art is not None:
-            result_bytes = recover_pixel_grid(result_bytes, request.pixel_art, request.output_format)
+            source_bytes = result_bytes
+            pixel_outputs = prepare_pixel_grid_outputs(
+                source_bytes, request.pixel_art, request.output_format, request.pixel_longest_edge
+            )
+            result_bytes = pixel_outputs.standard
 
         if request.output_format == "svg":
             dimensions = svg_size(result_bytes)
@@ -2255,10 +2302,26 @@ class ImageGenerationService:
         output_path = output_dir / (
             f"image-generation-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:8]}{suffix}"
         )
-        pixel_grid = request.pixel_art is not None
+        pixel_grid = pixel_outputs is not None and pixel_outputs.matched
         preview_uri = image_data_url(result_bytes) if pixel_grid else image_preview_data_url(result_bytes)
         output_path.write_bytes(result_bytes)
+        pixel_variants = {}
+        if pixel_outputs is not None:
+            if pixel_outputs.native is not None:
+                with Image.open(io.BytesIO(pixel_outputs.native)) as native_image:
+                    native_size = native_image.size
+                    native_suffix = IMAGE_EXTENSIONS[str(native_image.format)]
+                native_path = output_path.with_name(output_path.stem + "-native" + native_suffix)
+                native_path.write_bytes(pixel_outputs.native)
+                pixel_variants["pixelNative"] = pixel_native_result(
+                    native_path, *native_size, image_data_url(pixel_outputs.native)
+                )
+            source_suffix = IMAGE_EXTENSIONS[pixel_outputs.source_format]
+            source_path = output_path.with_name(output_path.stem + "-source" + source_suffix)
+            source_path.write_bytes(source_bytes)
+            pixel_variants["pixelSourcePath"] = str(source_path)
         return {
+            **pixel_variants,
             "ok": True,
             "path": str(output_path),
             "uri": output_path.as_uri(),
@@ -2271,7 +2334,7 @@ class ImageGenerationService:
             "quality": response.get("quality") or request.fields["quality"],
             "requestedQuality": request.requested_quality,
             "requestedSize": request.requested_size,
-            "actualSize": f"{width}x{height}" if pixel_grid else response.get("size") or f"{width}x{height}",
+            "actualSize": f"{width}x{height}" if pixel_outputs is not None else response.get("size") or f"{width}x{height}",
             "pixelGrid": pixel_grid,
             "stream": request.stream,
             "partialImagesRequested": request.partial_images if request.stream else 0,

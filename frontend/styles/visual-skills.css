@@ -347,6 +347,19 @@
 
 .visual-skill-package .visual-skill-edit-badge { bottom: 6px; }
 .image-generation-item .is-pixel-grid, #imageResultModalImage.is-pixel-grid { image-rendering: pixelated; }
+.pixel-output-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    align-items: start;
+}
+.pixel-output-pair figure { min-width: 0; margin: 0; background: var(--bg); }
+.pixel-output-pair figcaption {
+    padding: 6px 8px;
+    color: var(--text-soft);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
 
 .visual-skill-choice-mark {
   position: absolute;

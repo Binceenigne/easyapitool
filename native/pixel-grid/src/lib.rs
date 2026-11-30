@@ -1,3 +1,7 @@
+mod grid;
+mod scale;
+
+use grid::Grid;
 use image::{
     codecs::gif::{GifDecoder, GifEncoder, Repeat},
     AnimationDecoder, Frame, ImageDecoder, ImageFormat, ImageReader, Rgba, RgbaImage,
@@ -29,11 +33,6 @@ const EGA: [[u8; 3]; 16] = [
     [255, 255, 255],
 ];
 
-struct Grid {
-    columns: Vec<usize>,
-    rows: Vec<usize>,
-}
-
 fn limits() -> image::Limits {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_EDGE);
@@ -48,172 +47,6 @@ fn valid_dimensions((width, height): (u32, u32)) -> bool {
         && width <= MAX_EDGE
         && height <= MAX_EDGE
         && u64::from(width) * u64::from(height) <= MAX_PIXELS
-}
-
-// Like Sprite Fusion Pixel Snapper, use projected edges and locally adjusted
-// grid cuts before resampling so a few shifted edges don't offset the entire grid.
-fn profiles(image: &RgbaImage) -> (Vec<f64>, Vec<f64>) {
-    let (width, height) = (image.width() as usize, image.height() as usize);
-    let bytes = image.as_raw();
-    let change = |a: usize, b: usize| {
-        let (alpha, beta) = (i32::from(bytes[a + 3]), i32::from(bytes[b + 3]));
-        (alpha - beta).unsigned_abs() * 192
-            + (0..3)
-                .map(|channel| {
-                    (i32::from(bytes[a + channel]) * alpha - i32::from(bytes[b + channel]) * beta)
-                        .unsigned_abs()
-                })
-                .sum::<u32>()
-    };
-    let mut columns = vec![0.0; width];
-    let mut rows = vec![0.0; height];
-    for y in (0..height).step_by((height / 320).max(1)) {
-        for (x, column) in columns.iter_mut().enumerate().skip(1) {
-            let index = (y * width + x) * 4;
-            *column += f64::from(change(index - 4, index));
-        }
-    }
-    for x in (0..width).step_by((width / 320).max(1)) {
-        for (y, row) in rows.iter_mut().enumerate().skip(1) {
-            let index = (y * width + x) * 4;
-            *row += f64::from(change(index - width * 4, index));
-        }
-    }
-    (columns, rows)
-}
-
-fn estimate_pitch(profile: &[f64], lower: f64, upper: f64) -> Option<(f64, f64)> {
-    let threshold = profile.iter().copied().fold(0.0, f64::max) * 0.22;
-    let peaks: Vec<_> = profile
-        .windows(3)
-        .enumerate()
-        .filter_map(|(index, values)| {
-            (values[1] > threshold && values[1] > values[0] && values[1] >= values[2])
-                .then_some(index + 1)
-        })
-        .collect();
-    let mut gaps: Vec<_> = peaks
-        .windows(2)
-        .map(|pair| (pair[1] - pair[0]) as f64)
-        .filter(|gap| *gap >= lower)
-        .collect();
-    if gaps.len() < 4 {
-        return None;
-    }
-    gaps.sort_unstable_by(f64::total_cmp);
-    let pitch = gaps[gaps.len() / 2];
-    if pitch > upper {
-        return None;
-    }
-    let consistent = gaps
-        .iter()
-        .filter(|&&gap| {
-            let count = (gap / pitch).round().max(1.0);
-            (gap - count * pitch).abs() <= (pitch * 0.16).max(1.0)
-        })
-        .count();
-    let confidence = consistent as f64 / gaps.len() as f64;
-    (confidence >= 0.62).then_some((pitch, confidence))
-}
-
-fn cuts(profile: &[f64], pitch: f64) -> Vec<usize> {
-    let size = profile.len();
-    let cells = ((size as f64 / pitch).round() as usize).clamp(1, size);
-    let step = size as f64 / cells as f64;
-    let window = (step * 0.28).floor() as usize;
-    let threshold = profile.iter().copied().fold(0.0, f64::max) * 0.12;
-    let mut edges = vec![0];
-    for cell in 1..cells {
-        let center = (cell as f64 * step).round() as usize;
-        let left = center.saturating_sub(window).max(edges[cell - 1] + 1);
-        let right = (center + window).min(size - (cells - cell));
-        let mut edge = center.clamp(left, right);
-        let mut score = threshold;
-        for (x, &strength) in profile.iter().enumerate().take(right + 1).skip(left) {
-            let nearby = 1.0 - 0.3 * x.abs_diff(center) as f64 / (window + 1) as f64;
-            if strength * nearby > score {
-                score = strength * nearby;
-                edge = x;
-            }
-        }
-        edges.push(edge);
-    }
-    edges.push(size);
-    edges
-}
-
-impl Grid {
-    fn detect(image: &RgbaImage, style: u32) -> Self {
-        let (target, cap) = match style {
-            1 => (40, 64),
-            2 => (96, 192),
-            3 => (176, 288),
-            4 => (128, 224),
-            _ => (128, 256),
-        };
-        let longest = image.width().max(image.height()) as f64;
-        let (columns, rows) = profiles(image);
-        let lower = (longest / f64::from(cap)).max(2.0);
-        let upper = (longest / 12.0).max(lower);
-        let column_pitch = estimate_pitch(&columns, lower, upper);
-        let row_pitch = estimate_pitch(&rows, lower, upper);
-        let pitch = match (column_pitch, row_pitch) {
-            (Some((x, _)), Some((y, _))) if x.max(y) / x.min(y) <= 1.25 => (x + y) / 2.0,
-            (Some((x, a)), Some((y, b))) => {
-                if a >= b {
-                    x
-                } else {
-                    y
-                }
-            }
-            (Some((pitch, _)), None) | (None, Some((pitch, _))) => pitch,
-            (None, None) => (longest / f64::from(target)).max(1.0),
-        };
-        Self {
-            columns: cuts(&columns, pitch),
-            rows: cuts(&rows, pitch),
-        }
-    }
-
-    fn sample(&self, source: &RgbaImage) -> RgbaImage {
-        RgbaImage::from_fn(
-            (self.columns.len() - 1) as u32,
-            (self.rows.len() - 1) as u32,
-            |x, y| {
-                let (x, y) = (x as usize, y as usize);
-                let (left, top) = (self.columns[x], self.rows[y]);
-                let (width, height) = (self.columns[x + 1] - left, self.rows[y + 1] - top);
-                let mut channels = [[0u8; 9]; 3];
-                let mut count = 0;
-                for iy in [1, 2, 3] {
-                    for ix in [1, 2, 3] {
-                        let pixel = source.get_pixel(
-                            (left + width * ix / 4) as u32,
-                            (top + height * iy / 4) as u32,
-                        );
-                        if pixel[3] >= 128 {
-                            for color in 0..3 {
-                                channels[color][count] = pixel[color];
-                            }
-                            count += 1;
-                        }
-                    }
-                }
-                if count < 5 {
-                    return Rgba([0; 4]);
-                }
-                for channel in &mut channels {
-                    channel[..count].sort_unstable();
-                }
-                Rgba([
-                    channels[0][count / 2],
-                    channels[1][count / 2],
-                    channels[2][count / 2],
-                    255,
-                ])
-            },
-        )
-    }
 }
 
 type Color = ([u8; 3], u32);
@@ -233,27 +66,22 @@ fn color_range(colors: &[Color]) -> (usize, u8) {
         .unwrap()
 }
 
-fn adaptive_palette(frames: &[(RgbaImage, image::Delay)]) -> Vec<[u8; 3]> {
-    let mut histogram = BTreeMap::<[u8; 3], u32>::new();
-    let count = frames
-        .iter()
-        .map(|(frame, _)| frame.as_raw().len() / 4)
-        .sum::<usize>();
-    let stride = count.div_ceil(65_536).max(1);
-    for (frame, _) in frames {
-        for pixel in frame
-            .pixels()
-            .step_by(stride)
-            .filter(|pixel| pixel[3] == 255)
-        {
-            *histogram.entry([pixel[0], pixel[1], pixel[2]]).or_default() += 1;
-        }
+fn sample_colors(histogram: &mut BTreeMap<[u8; 3], u32>, image: &RgbaImage, stride: usize) {
+    for pixel in image
+        .pixels()
+        .step_by(stride)
+        .filter(|pixel| pixel[3] >= 128)
+    {
+        *histogram.entry([pixel[0], pixel[1], pixel[2]]).or_default() += 1;
     }
+}
+
+fn adaptive_palette(histogram: BTreeMap<[u8; 3], u32>) -> Vec<[u8; 3]> {
     if histogram.is_empty() {
         return vec![[0; 3]];
     }
     let mut clusters = vec![histogram.into_iter().collect::<Vec<Color>>()];
-    while clusters.len() < 32 {
+    while clusters.len() < 192 {
         let candidate = clusters
             .iter()
             .enumerate()
@@ -309,81 +137,132 @@ fn recolor(image: &mut RgbaImage, palette: &[[u8; 3]]) {
                 3 * r * r + 6 * g * g + b * b
             })
             .unwrap();
-        *pixel = Rgba([rgb[0], rgb[1], rgb[2], 255]);
+        *pixel = Rgba([rgb[0], rgb[1], rgb[2], pixel[3]]);
     }
 }
 
-fn process(input: &[u8], style: u32, palette: u32) -> Option<Vec<u8>> {
-    let mut frames = Vec::new();
-    let animated = input.starts_with(b"GIF87a") || input.starts_with(b"GIF89a");
-    if animated {
-        let mut decoder = GifDecoder::new(Cursor::new(input)).ok()?;
-        decoder.set_limits(limits()).ok()?;
-        if !valid_dimensions(decoder.dimensions()) {
-            return None;
+fn merge_nearby_tones(image: &mut RgbaImage) {
+    let mut tones = BTreeMap::<[u8; 3], ([u64; 3], u64)>::new();
+    let key = |pixel: &Rgba<u8>| [pixel[0] >> 3, pixel[1] >> 3, pixel[2] >> 3];
+    for pixel in image.pixels().filter(|pixel| pixel[3] != 0) {
+        let (sums, count) = tones.entry(key(pixel)).or_default();
+        for channel in 0..3 {
+            sums[channel] += u64::from(pixel[channel]);
         }
-        let mut grid = None;
-        for frame in decoder.into_frames() {
-            if frames.len() == 64 {
+        *count += 1;
+    }
+    for pixel in image.pixels_mut().filter(|pixel| pixel[3] != 0) {
+        let (sums, count) = tones[&key(pixel)];
+        for channel in 0..3 {
+            pixel[channel] = ((sums[channel] + count / 2) / count) as u8;
+        }
+    }
+}
+
+fn fixed_palette(palette: u32) -> Option<&'static [[u8; 3]]> {
+    match palette {
+        1 => Some(&LCD),
+        2 => Some(&EGA),
+        3 => Some(&MONO),
+        _ => None,
+    }
+}
+
+const MAX_FRAMES: usize = 64;
+
+fn gif_frames(input: &[u8]) -> Option<image::Frames<'_>> {
+    let mut decoder = GifDecoder::new(Cursor::new(input)).ok()?;
+    decoder.set_limits(limits()).ok()?;
+    valid_dimensions(decoder.dimensions()).then(|| decoder.into_frames())
+}
+
+fn recover_gif(input: &[u8], palette: u32) -> Option<Vec<u8>> {
+    let mut frames = gif_frames(input)?;
+    let first = frames.next()?.ok()?;
+    let grid = Grid::detect(first.buffer());
+    if grid.is_none() && fixed_palette(palette).is_none() {
+        for (index, frame) in frames.enumerate() {
+            if index >= MAX_FRAMES - 1 {
                 return None;
             }
-            let frame = frame.ok()?;
-            let pixels = frame.buffer();
-            let grid = grid.get_or_insert_with(|| Grid::detect(pixels, style));
-            frames.push((grid.sample(pixels), frame.delay()));
+            frame.ok()?;
         }
-        if frames.is_empty() {
-            return None;
-        }
-    } else {
-        let mut reader = ImageReader::new(Cursor::new(input))
-            .with_guessed_format()
-            .ok()?;
-        reader.limits(limits());
-        let image = reader.decode().ok()?.into_rgba8();
-        if !valid_dimensions(image.dimensions()) {
-            return None;
-        }
-        frames.push((
-            Grid::detect(&image, style).sample(&image),
-            image::Delay::from_numer_denom_ms(0, 1),
-        ));
+        return Some(input.to_vec());
     }
     let adaptive;
-    let colors: &[[u8; 3]] = match palette {
-        0 => {
-            adaptive = adaptive_palette(&frames);
-            &adaptive
+    let colors = if let (0, Some(grid)) = (palette, &grid) {
+        let (width, height) = grid.dimensions();
+        let stride = (width as usize * height as usize * MAX_FRAMES)
+            .div_ceil(65_536)
+            .max(1);
+        let mut histogram = BTreeMap::new();
+        for (index, frame) in std::iter::once(Ok(first)).chain(frames).enumerate() {
+            if index >= MAX_FRAMES {
+                return None;
+            }
+            sample_colors(&mut histogram, &grid.sample(frame.ok()?.buffer()), stride);
         }
-        1 => &LCD,
-        2 => &EGA,
-        3 => &MONO,
-        4 => &[],
-        _ => return None,
-    };
-    if !colors.is_empty() {
-        for (image, _) in &mut frames {
-            recolor(image, colors);
-        }
-    }
-    let mut output = Vec::new();
-    if animated {
-        let mut encoder = GifEncoder::new_with_speed(&mut output, 10);
-        encoder.set_repeat(Repeat::Infinite).ok()?;
-        encoder
-            .encode_frames(
-                frames
-                    .into_iter()
-                    .map(|(image, delay)| Frame::from_parts(image, 0, 0, delay)),
-            )
-            .ok()?;
+        adaptive = adaptive_palette(histogram);
+        Some(adaptive.as_slice())
     } else {
-        frames[0]
-            .0
-            .write_to(&mut Cursor::new(&mut output), ImageFormat::Png)
+        drop(first);
+        drop(frames);
+        fixed_palette(palette)
+    };
+    let mut output = Vec::new();
+    let mut encoder = GifEncoder::new_with_speed(&mut output, 10);
+    encoder.set_repeat(Repeat::Infinite).ok()?;
+    for (index, frame) in gif_frames(input)?.enumerate() {
+        if index >= MAX_FRAMES {
+            return None;
+        }
+        let frame = frame.ok()?;
+        let delay = frame.delay();
+        let mut sampled = match &grid {
+            Some(grid) => grid.sample(frame.buffer()),
+            None => frame.into_buffer(),
+        };
+        if let Some(colors) = colors {
+            recolor(&mut sampled, colors);
+        }
+        encoder
+            .encode_frame(Frame::from_parts(sampled, 0, 0, delay))
             .ok()?;
     }
+    drop(encoder);
     Some(output)
+}
+
+fn process(input: &[u8], palette: u32) -> Option<Vec<u8>> {
+    if input.starts_with(b"GIF87a") || input.starts_with(b"GIF89a") {
+        return recover_gif(input, palette);
+    }
+    let mut reader = ImageReader::new(Cursor::new(input))
+        .with_guessed_format()
+        .ok()?;
+    reader.limits(limits());
+    let is_png = reader.format() == Some(ImageFormat::Png);
+    let source = reader.decode().ok()?.into_rgba8();
+    if !valid_dimensions(source.dimensions()) {
+        return None;
+    }
+    let grid = Grid::detect(&source);
+    if grid.is_none() && fixed_palette(palette).is_none() && is_png {
+        return Some(input.to_vec());
+    }
+    let recovered = grid.is_some();
+    let mut image = match grid {
+        Some(grid) => grid.sample(&source),
+        None => source,
+    };
+    if let Some(colors) = fixed_palette(palette) {
+        recolor(&mut image, colors);
+    } else if palette == 0 && recovered {
+        merge_nearby_tones(&mut image);
+    }
+    let mut output = Cursor::new(Vec::new());
+    image.write_to(&mut output, ImageFormat::Png).ok()?;
+    Some(output.into_inner())
 }
 
 #[no_mangle]
@@ -391,7 +270,7 @@ pub extern "C" fn pixel_grid_alloc(length: u32) -> *mut u8 {
     if length == 0 || length > MAX_BYTES {
         return std::ptr::null_mut();
     }
-    Box::into_raw(vec![0; length as usize].into_boxed_slice()).cast()
+    Box::into_raw(vec![0_u8; length as usize].into_boxed_slice()).cast()
 }
 
 /// # Safety
@@ -417,13 +296,42 @@ pub unsafe extern "C" fn pixel_grid_process(
     output_length: *mut u32,
 ) -> *mut u8 {
     *output_length = 0;
-    if input.is_null() || length == 0 || length > MAX_BYTES || style > 4 {
+    if input.is_null() || length == 0 || length > MAX_BYTES || style > 4 || palette > 4 {
         return std::ptr::null_mut();
     }
     let bytes = std::slice::from_raw_parts(input, length as usize);
-    let Some(output) = std::panic::catch_unwind(|| process(bytes, style, palette))
+    let Some(output) = std::panic::catch_unwind(|| process(bytes, palette))
         .ok()
         .flatten()
+    else {
+        return std::ptr::null_mut();
+    };
+    *output_length = output.len() as u32;
+    Box::into_raw(output.into_boxed_slice()).cast()
+}
+
+/// # Safety
+/// input must contain length readable bytes and output_length must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn pixel_grid_scale(
+    input: *const u8,
+    length: u32,
+    longest_edge: u32,
+    output_length: *mut u32,
+) -> *mut u8 {
+    *output_length = 0;
+    if input.is_null()
+        || length == 0
+        || length > MAX_BYTES
+        || !(1..=MAX_EDGE).contains(&longest_edge)
+    {
+        return std::ptr::null_mut();
+    }
+    let bytes = std::slice::from_raw_parts(input, length as usize);
+    let Some(output) = std::panic::catch_unwind(|| scale::enlarge(bytes, longest_edge))
+        .ok()
+        .flatten()
+        .filter(|result| result.len() <= MAX_BYTES as usize)
     else {
         return std::ptr::null_mut();
     };
@@ -434,6 +342,12 @@ pub unsafe extern "C" fn pixel_grid_process(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn png(image: &RgbaImage) -> Vec<u8> {
+        let mut output = Cursor::new(Vec::new());
+        image.write_to(&mut output, ImageFormat::Png).unwrap();
+        output.into_inner()
+    }
 
     #[test]
     fn recovers_a_shifted_grid_with_binary_alpha_and_lcd_colors() {
@@ -453,9 +367,7 @@ mod tests {
             let noise = ((x + y) % 5) as u8;
             Rgba([rgb[0] + noise, rgb[1] + noise, rgb[2] + noise, 255])
         });
-        let mut png = Cursor::new(Vec::new());
-        source.write_to(&mut png, ImageFormat::Png).unwrap();
-        let recovered = process(png.get_ref(), 1, 1).unwrap();
+        let recovered = process(&png(&source), 1).unwrap();
         let result = image::load_from_memory(&recovered).unwrap().into_rgba8();
         assert_eq!(result.dimensions(), (20, 16));
         for (x, y, pixel) in result.enumerate_pixels() {
@@ -466,6 +378,47 @@ mod tests {
                 [r, g, b, 255]
             };
             assert_eq!(pixel.0, expected, "cell {x}, {y}");
+        }
+    }
+
+    #[test]
+    fn matches_a_grid_finer_than_the_previous_close_up_limit() {
+        let original = RgbaImage::from_fn(91, 77, |x, y| {
+            let [r, g, b] = LCD[((x + 3 * y) % 4) as usize];
+            Rgba([r, g, b, 255])
+        });
+        let source = image::imageops::resize(&original, 455, 385, image::imageops::Nearest);
+        let recovered = process(&png(&source), 4).unwrap();
+        assert_eq!(
+            image::load_from_memory(&recovered).unwrap().into_rgba8(),
+            original
+        );
+    }
+
+    #[test]
+    fn preserves_png_and_alpha_when_the_source_has_no_reliable_grid() {
+        let source = RgbaImage::from_fn(290, 220, |x, y| {
+            Rgba([(x / 2) as u8, y as u8, 192, (60 + y / 2) as u8])
+        });
+        let bytes = png(&source);
+        assert_eq!(process(&bytes, 0).unwrap(), bytes);
+        let fixed = process(&bytes, 1).unwrap();
+        let output = image::load_from_memory(&fixed).unwrap().into_rgba8();
+        assert_eq!(output.dimensions(), source.dimensions());
+        for (before, after) in source.pixels().zip(output.pixels()) {
+            assert!(LCD.contains(&[after[0], after[1], after[2]]));
+            assert_eq!(after[3], before[3]);
+        }
+    }
+
+    #[test]
+    fn enlargement_uses_the_largest_integer_factor_within_the_limit() {
+        let source = RgbaImage::from_fn(3, 5, |x, y| Rgba([x as u8, y as u8, 0, 255]));
+        let enlarged = scale::enlarge(&png(&source), 22).unwrap();
+        let result = image::load_from_memory(&enlarged).unwrap().into_rgba8();
+        assert_eq!(result.dimensions(), (12, 20));
+        for (x, y, color) in result.enumerate_pixels() {
+            assert_eq!(color, source.get_pixel(x / 4, y / 4));
         }
     }
 }
