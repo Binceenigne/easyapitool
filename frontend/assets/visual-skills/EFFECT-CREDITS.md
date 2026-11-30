@@ -84,3 +84,10 @@ Albert’s Imagebook 的 24 张原图列在 [原始缩略图来源](CREDITS.md) 
 ## 补充生成
 
 创作提示和图格顺序见 [图集提示词](EFFECT-PROMPTS.md)。
+
+像素画、古早游戏、方块世界和阈限空间的新封面与分步 WebP 为 Mirra 使用 OpenAI ImageGen 生成的原创预览。
+
+- 像素画参考 [Pixel Art Studio](https://github.com/sorawit-w/agent-skills/tree/main/skills/pixel-art) 和 [Sprite Fusion Pixel Snapper](https://github.com/Hugo-Dz/spritefusion-pixel-snapper)。
+- 古早游戏参考 [PSX Retro Rendering](https://github.com/SummerEngine/summer/tree/main/library/skills/psx-retro-rendering)。
+- 方块世界参考 [Voxel It](https://github.com/Pika-Labs/Pika-Plugins/tree/main/skills/voxel-it)。
+- 阈限空间参考 [Megastructure Image](https://github.com/Transcendo/gpt-img-skills/tree/main/skills/megastructure-img)、[Backrooms Dreamcore](https://github.com/qxryz/workflowgenerator/tree/HEAD/skills/library/backrooms-dreamcore) 和 [Dream Pools](https://www.jaredpike.art/info/)。

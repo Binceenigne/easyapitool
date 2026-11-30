@@ -815,6 +815,7 @@
                 result.transparency === 'transparent'
             );
             const image = document.getElementById('imageResultModalImage');
+            image.classList.toggle('is-pixel-grid', result.pixelGrid === true);
             image.src = result.status === 'reference'
                 ? browserImageSource(result.fullUri, result.uri, result.previewUri)
                 : browserImageSource(result.previewUri, result.uri);
@@ -1041,8 +1042,10 @@
             }
             const reasoningOptions = currentImageReasoningRequestOptions();
             const useReasoning = imageModeUsesReasoning(reasoningOptions.reasoningMode);
+            const pixelArt = imageVisualSkills.pixelArtOptions();
             const requestOptions = {
                 ...(requestPrompt !== finalPrompt ? { originalPrompt: finalPrompt } : {}),
+                ...(pixelArt ? { pixelArt } : {}),
                 imageModel: window.imageEditState.imageModel,
                 size: imageRequestSize(aspectRatio, resolution, imageModelFeatures().sizeMode, finalPrompt),
                 resolution,

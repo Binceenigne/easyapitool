@@ -39,6 +39,7 @@
     const directTasks = new Map();
     const directKeyStates = new Map();
     const downloadCache = new Map();
+    let pixelGridQueue = Promise.resolve();
     let eventStreamPromise = null;
     let eventStreamGeneration = 0;
     let eventStreamAbortController = null;
@@ -493,6 +494,8 @@
                 previewResourceId: String(item.previewResourceId || ''),
                 width: Number(item.width) || 0,
                 height: Number(item.height) || 0,
+                actualSize: item.actualSize || '',
+                pixelGrid: item.pixelGrid === true,
                 format: item.format || ''
             }))
         };
@@ -538,6 +541,38 @@
         }));
     }
 
+    function finalizePixelAsset(asset, options, format, signal) {
+        const job = pixelGridQueue.then(async () => {
+            const style = ['auto', 'close', 'flat', 'perspective', 'rpg'].indexOf(options.style);
+            const palette = ['auto', 'lcd', 'ega', 'mono', 'true-color'].indexOf(options.palette);
+            if (style < 0 || palette < 0) throw new Error('像素画的画面类型或色板无效');
+            signal?.throwIfAborted();
+            const response = await fetch(localImageUrl(asset.path), { signal });
+            if (!response.ok) throw new Error('无法读取待恢复的像素画源图');
+            const bytes = await response.arrayBuffer();
+            const worker = new Worker('vendor/pixel-grid/worker.js?v=1');
+            let recovered;
+            try {
+                recovered = await new Promise((resolve, reject) => {
+                    worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.bytes);
+                    worker.onerror = () => reject(new Error('无法启动像素网格恢复组件'));
+                    worker.postMessage({ bytes, style, palette }, [bytes]);
+                });
+            } finally {
+                worker.terminate();
+            }
+            signal?.throwIfAborted();
+            const type = format === 'gif' ? 'image/gif' : 'image/png';
+            const dataUrl = await readImageAsDataUrl(new Blob([recovered], { type }));
+            const saved = await pluginCall('savePixelGrid', { resourceId: asset.resourceId, dataUrl, format });
+            const uri = localImageUrl(saved.path);
+            return { ...asset, ...saved, pixelGrid: true, actualSize: saved.width + 'x' + saved.height,
+                format, uri, previewUri: uri, fullUri: uri, previewPath: saved.path };
+        });
+        pixelGridQueue = job.catch(() => {});
+        return job;
+    }
+
     async function hydrateAsset(value, context = {}) {
         if (Array.isArray(value)) return Promise.all(value.map(item => hydrateAsset(item, context)));
         if (!value || typeof value !== 'object') return value;
@@ -560,6 +595,14 @@
             const local = await downloaded;
             result.path = local.path;
             result.uri = localImageUrl(local.path);
+            if (context.pixelArt && result.ok === true && Number.isInteger(result.itemIndex)) {
+                if (!context.pixelResults.has(result.resourceId)) {
+                    context.pixelResults.set(result.resourceId, finalizePixelAsset(result, context.pixelArt, context.outputFormat)
+                        .catch(error => ({ ok: false, status: 'failed', itemIndex: result.itemIndex,
+                            error: error.message || String(error) })));
+                }
+                return context.pixelResults.get(result.resourceId);
+            }
         }
         if (result.previewResourceId && result.previewUrl) {
             const cacheKey = `${result.previewResourceId}:preview`;
@@ -602,21 +645,29 @@
         const requestId = String(event.requestId || event.result?.requestId || '');
         const pending = pendingTasks.get(requestId);
         if (requestId && !pending) return;
+        const context = {
+            sessionId: pending?.sessionId || event.sessionId,
+            setId: pending?.setId || event.setId || event.requestId,
+            pixelArt: pending?.pixelArt,
+            pixelResults: pending?.pixelResults,
+            outputFormat: pending?.outputFormat
+        };
         const terminal = event.type === 'task_result' || event.type === 'task_failed';
         if (terminal && pending?.processingTerminal) return;
         if (terminal && pending) pending.processingTerminal = true;
         try {
         if (event.type === 'task_result') {
-            const result = await hydrateAsset(event.result || {}, {
-                sessionId: event.sessionId,
-                setId: event.setId || event.requestId
-            });
+            const result = await hydrateAsset(event.result || {}, context);
             result.requestId = requestId;
             result.originalPrompt = pending?.prompt || result.originalPrompt || result.prompt;
             result.setId = pending?.setId || result.setId || requestId;
             result.sessionId = pending?.sessionId || result.sessionId || requestId;
             result.parentSetId = pending?.parentSetId || result.parentSetId || '';
             result.roundNumber = pending?.roundNumber || result.roundNumber || 1;
+            if (pending?.pixelArt && Array.isArray(result.items)) {
+                result.ok = result.items.some(item => item.ok);
+                if (!result.ok) result.error ||= result.items.find(item => item.error)?.error;
+            }
             persistLocalSet(result, pending);
             const eventType = result.cancelled ? 'set_cancelled' : 'set_completed';
             window.applyImageGenerationEvent?.({
@@ -657,10 +708,11 @@
             ...event,
             sessionId: pending?.sessionId || event.sessionId,
             setId: pending?.setId || event.setId
-        }, {
-            sessionId: event.sessionId,
-            setId: event.setId || event.requestId
-        });
+        }, context);
+        if (hydrated.type === 'item_completed' && pending?.pixelArt && hydrated.result?.ok === false) {
+            hydrated.type = 'item_failed';
+            hydrated.error = hydrated.result.error;
+        }
         window.applyImageGenerationEvent?.(hydrated);
         } catch (error) {
             if (terminal && pending) pending.processingTerminal = false;
@@ -918,6 +970,9 @@
         if (pendingTasks.has(requestId) || directTasks.has(requestId)) throw new Error('同一任务正在生成');
         options = { ...options, requestId };
         const key = (await secureKeyMetadata()).find(item => String(item.id) === String(keyId));
+        if (options.pixelArt && (!options.reasoningMode || options.reasoningMode === 'instant')) {
+            return persistFailedGeneration(options, originalPrompt, new Error('像素画需要 Flash 或其他已开放的思维模式'));
+        }
         try { paths = await resolveGenerationReferences(keyId, paths, options); }
         catch (error) { return persistFailedGeneration(options, originalPrompt, error); }
         if (usesDirectApi(key)) {
@@ -946,6 +1001,9 @@
                 transparency: options.background || options.transparency || 'auto',
                 imageModel: options.imageModel || 'gpt-image-2',
                 aspectRatio: options.aspectRatio || 'auto',
+                pixelArt: options.pixelArt || null,
+                pixelResults: options.pixelArt ? new Map() : null,
+                outputFormat: options.output_format || 'png',
                 createdAt: new Date().toISOString()
             });
             pending = pendingTasks.get(requestId) || null;
@@ -1315,10 +1373,14 @@
                 try {
                     emit({ type: 'item_started', itemIndex });
                     const preparedPaths = []; for (const path of actualReferencePaths) preparedPaths.push(await rasterizeReference(path));
-                    const asset = await retryDirectRequest(() => requestNativeDirect({
+                    let asset = await retryDirectRequest(() => requestNativeDirect({
                         keyId: key.id, operation: 'generate', requestId, body, paths: [...preparedPaths, ...(result.webReferences || []).map(reference => reference.path)],
                         setId: requestId, sessionId: result.sessionId
                     }, progress.controller.signal), { stage: 'image', progress, options, itemIndex });
+                    if (options.pixelArt && !progress.cancelled) {
+                        asset = await finalizePixelAsset(asset, options.pixelArt, output, progress.controller.signal);
+                    }
+                    if (progress.cancelled) break;
                     const uri = localImageUrl(asset.path);
                     result.items.push({ ...asset, ok: true, status: 'completed', itemIndex, uri, previewUri: uri,
                         format: asset.mimeType === 'image/svg+xml' ? 'svg' : asset.mimeType.split('/')[1] });

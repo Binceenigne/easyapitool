@@ -45,6 +45,11 @@ const imageVisualSkills = (() => {
         return activeRecipes().some(({ agent }) => agent.length > 0);
     }
 
+    function pixelArtOptions() {
+        const recipe = activeRecipes().find(({ skill }) => skill.postprocess === 'pixel-grid');
+        return recipe ? { style: recipe.chosen.style, palette: recipe.chosen.palette } : null;
+    }
+
     function hasAgentMode() {
         return imageAdvancedAllowed() || imageReasoningModesForTier().some(mode => mode !== 'instant');
     }
@@ -151,15 +156,23 @@ const imageVisualSkills = (() => {
         name.className = 'visual-skill-choice-name';
         name.textContent = choice?.name || skill.name;
         const description = [choice ? choiceDescription(choice) : skill.summary];
+        const editHint = choice ? choice.edit : skill.edit;
         button.setAttribute('aria-label', choice?.name || skill.title);
         if (needsAgent) description.push('需要 Flash 或其他已开放的思维档位。');
         if (containsAgentChoice) description.push('部分配置需要 Agent。');
+        if (editHint) description.push('适合基于参考图编辑，也支持纯文字生成。');
         button.dataset.imageTip = description.join(' ');
         button.append(thumbnail(skill, choice), name);
         if (needsAgent || containsAgentChoice) {
             const badge = document.createElement('span');
             badge.className = 'visual-skill-agent-badge';
             badge.textContent = containsAgentChoice ? '含 Agent' : 'Agent';
+            button.append(badge);
+        }
+        if (editHint) {
+            const badge = document.createElement('span');
+            badge.className = 'visual-skill-edit-badge';
+            badge.textContent = '适合改图';
             button.append(badge);
         }
         if (active) {
@@ -250,12 +263,8 @@ const imageVisualSkills = (() => {
     function chooseSkill(skill) {
         const reason = lockReason(Boolean(skill.agent));
         if (reason) return showToast(reason, 'info');
-        if (!selected.has(skill.id) && (skill.quick || !skill.steps.length)) {
-            const chosen = Object.fromEntries(skill.steps.map(step => [step.id, step.choices[0].id]));
-            activate(skill, chosen);
-        } else {
-            begin(skill);
-        }
+        if (!skill.steps.length) return activate(skill, {});
+        begin(skill);
     }
 
     function selectChoice(choice) {
@@ -265,9 +274,11 @@ const imageVisualSkills = (() => {
         if (reason) return showToast(reason, 'info');
         editor.chosen[step.id] = choice.id;
         editor.steps = stepsFor(editor.skill, editor.chosen);
-        for (const item of editor.steps) {
-            if (!choicesFor(item, editor.chosen).some(value => value.id === editor.chosen[item.id])) delete editor.chosen[item.id];
-        }
+        const steps = new Map(editor.steps.map(item => [item.id, item]));
+        editor.chosen = Object.fromEntries(Object.entries(editor.chosen).filter(([id, value]) => {
+            const item = steps.get(id);
+            return item && choicesFor(item, editor.chosen).some(option => option.id === value);
+        }));
         nextStep();
     }
 
@@ -295,7 +306,7 @@ const imageVisualSkills = (() => {
         ensureAgentMode();
         syncImageReasoningLabels();
         renderEditImageList();
-        syncImageGenerationAvailability();
+        setImageOutputFormat(imageEditState.preferredImageFormat, false);
     }
 
     function renderCards(list) {
@@ -312,7 +323,9 @@ const imageVisualSkills = (() => {
             edit.className = 'visual-skill-reopen';
             edit.dataset.skillId = id;
             const options = choiceList(skill, chosen).filter(choice => choice.id !== 'default').map(choice => choice.name);
+            const editHint = skill.edit || choiceList(skill, chosen).some(choice => choice.edit);
             const details = [skill.summary, options.length ? `已选 ${options.join('、')}。` : '',
+                editHint ? '适合参考图编辑，也支持纯文字生成。' : '',
                 agent ? '此风格由 Agent 规划。' : '', reason ? '此风格已暂停使用。' : '点击重新编辑。'];
             edit.dataset.imageTip = details.filter(Boolean).join(' ');
             edit.setAttribute('aria-label', `编辑风格 ${skill.name}`);
@@ -323,10 +336,10 @@ const imageVisualSkills = (() => {
             label.className = 'visual-skill-package-name';
             label.textContent = skill.name;
             edit.append(label, thumbnail(skill));
-            if (agent) {
+            if (agent || editHint) {
                 const badge = document.createElement('span');
-                badge.className = 'visual-skill-agent-badge';
-                badge.textContent = 'Agent';
+                badge.className = agent ? 'visual-skill-agent-badge' : 'visual-skill-edit-badge';
+                badge.textContent = agent ? 'Agent' : '适合改图';
                 edit.append(badge);
             }
             edit.addEventListener('click', () => open(edit, skill));
@@ -448,5 +461,5 @@ const imageVisualSkills = (() => {
         renderEditImageList();
     }
 
-    return { init, close, renderCards, syncPermissions, count: () => selected.size, requiresAgent, reasoningIssue, compose };
+    return { init, close, renderCards, syncPermissions, count: () => selected.size, requiresAgent, reasoningIssue, compose, pixelArtOptions };
 })();

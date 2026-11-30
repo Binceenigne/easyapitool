@@ -195,7 +195,9 @@ public class AndroidStoragePlugin extends Plugin {
     public void downloadAppUpdate(PluginCall call) {
         String endpoint = call.getString("endpoint", "").trim();
         String expectedSha256 = call.getString("sha256", "").trim().toLowerCase();
-        long expectedSize = call.getLong("sizeBytes", 0L);
+        // The JSON bridge decodes ordinary APK sizes as Integer.
+        Long declaredSize = call.getLong("sizeBytes");
+        long expectedSize = declaredSize != null ? declaredSize : call.getInt("sizeBytes", 0);
         if (!endpoint.startsWith("https://") || !expectedSha256.matches("[a-f0-9]{64}")
             || expectedSize <= 0 || expectedSize > MAX_UPDATE_BYTES) {
             call.reject("更新下载参数无效");
@@ -654,6 +656,63 @@ public class AndroidStoragePlugin extends Plugin {
         database.upsert(resourceId, assetValues(resourceId, target, false, sessionId, setId, image.mime(), size));
         return new JSObject().put("resourceId", resourceId).put("path", target.getAbsolutePath())
             .put("mimeType", image.mime()).put("sizeBytes", size).put("width", image.width()).put("height", image.height());
+    }
+
+    @PluginMethod
+    public void savePixelGrid(PluginCall call) {
+        String resourceId = safeId(call.getString("resourceId"));
+        String format = call.getString("format", "png");
+        String mime = "image/" + format;
+        String dataUrl = call.getString("dataUrl", "");
+        String prefix = "data:" + ("gif".equals(format) ? mime : "image/png") + ";base64,";
+        if (resourceId.isEmpty() || !java.util.Arrays.asList("png", "jpeg", "webp", "gif").contains(format)
+            || !dataUrl.startsWith(prefix) || dataUrl.length() - prefix.length() > ((MAX_ASSET_BYTES + 2) / 3) * 4) {
+            call.reject("像素画保存参数无效");
+            return;
+        }
+        ioExecutor.execute(() -> {
+            File target = null;
+            try {
+                File[] old = database.pathsFor(resourceId);
+                File source = old.length > 0 ? old[0] : null;
+                if (source == null || !isManagedPath(source) || !source.isFile()) {
+                    throw new IOException("像素画源文件不存在");
+                }
+                byte[] bytes = Base64.decode(dataUrl.substring(prefix.length()), Base64.DEFAULT);
+                DirectImageApi.Image image = DirectImageApi.validateImage(bytes, format);
+                if ("jpeg".equals(format) || "webp".equals(format)) {
+                    Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (bitmap == null) throw new IOException("恢复后的像素画无法解码");
+                    try {
+                        java.io.ByteArrayOutputStream encoded = new java.io.ByteArrayOutputStream();
+                        Bitmap.CompressFormat encoder = "jpeg".equals(format) ? Bitmap.CompressFormat.JPEG
+                            : Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? Bitmap.CompressFormat.WEBP_LOSSY
+                            : Bitmap.CompressFormat.WEBP;
+                        if (!bitmap.compress(encoder, 75, encoded)) throw new IOException("像素画编码失败");
+                        bytes = encoded.toByteArray();
+                    } finally {
+                        bitmap.recycle();
+                    }
+                } else if (!mime.equals(image.mime())) {
+                    throw new IOException("恢复后的像素画格式无效");
+                }
+                target = File.createTempFile(resourceId + "-pixels-", suffixForMime(mime), source.getParentFile());
+                long size = copyLimited(new ByteArrayInputStream(bytes), target, MAX_ASSET_BYTES);
+                if (!database.replacePixelGrid(resourceId, target, mime, size)) {
+                    throw new IOException("待更新的作品不存在");
+                }
+                File saved = target;
+                target = null;
+                for (File previous : old) {
+                    if (previous != null && isManagedPath(previous)) previous.delete();
+                }
+                call.resolve(new JSObject().put("resourceId", resourceId).put("path", saved.getAbsolutePath())
+                    .put("mimeType", mime).put("sizeBytes", size).put("width", image.width()).put("height", image.height()));
+            } catch (Exception exception) {
+                if (target != null) target.delete();
+                call.reject("像素画保存失败：" + exception.getMessage(), exception);
+            }
+        });
     }
 
     @PluginMethod
@@ -1217,6 +1276,15 @@ public class AndroidStoragePlugin extends Plugin {
             SQLiteDatabase db = getWritableDatabase();
             db.insertWithOnConflict("assets", null, values, SQLiteDatabase.CONFLICT_IGNORE);
             db.update("assets", values, "resource_id=?", new String[] { resourceId });
+        }
+
+        boolean replacePixelGrid(String resourceId, File path, String mime, long size) {
+            ContentValues values = new ContentValues();
+            values.put("local_path", path.getAbsolutePath());
+            values.put("preview_path", path.getAbsolutePath());
+            values.put("mime_type", mime);
+            values.put("size_bytes", size);
+            return getWritableDatabase().update("assets", values, "resource_id=?", new String[] { resourceId }) == 1;
         }
 
         File[] pathsFor(String resourceId) {
