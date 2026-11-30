@@ -3670,5 +3670,499 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ]
+  },
+  {
+    "id": "content-visual",
+    "name": "内容配图",
+    "title": "内容配图 · 中文视觉与图标",
+    "summary": "知识图解、东方插画、材质字体、微缩场景及图标风格。",
+    "prompt": "围绕用户提供的主题与文字创作一张内容视觉作品，保持信息层级清楚。",
+    "source": "https://github.com/izscc/cc2image",
+    "steps": [
+      {
+        "id": "category",
+        "name": "内容类型",
+        "choices": [
+          {
+            "id": "A",
+            "name": "知识图解",
+            "prompt": "",
+            "cover": "effects/cc2-handdrawn_knowledge_card.webp"
+          },
+          {
+            "id": "B",
+            "name": "东方人文",
+            "prompt": "",
+            "cover": "effects/cc2-oriental_editorial_illustration.webp"
+          },
+          {
+            "id": "C",
+            "name": "极简材质",
+            "prompt": "",
+            "cover": "effects/cc2-premium_product_ad_poster.webp"
+          },
+          {
+            "id": "D",
+            "name": "字体材质",
+            "prompt": "",
+            "cover": "effects/cc2-acrylic_dimensional_type.webp"
+          },
+          {
+            "id": "E",
+            "name": "纸艺拼贴",
+            "prompt": "",
+            "cover": "effects/cc2-retro_minimal_poster_illustration.webp"
+          },
+          {
+            "id": "F",
+            "name": "微缩广告",
+            "prompt": "",
+            "cover": "effects/cc2-miniature_map_life_scene.webp"
+          },
+          {
+            "id": "Z",
+            "name": "其他视觉",
+            "prompt": "",
+            "cover": "effects/cc2-dark_neon_search_ui.webp"
+          },
+          {
+            "id": "H",
+            "name": "图标设计",
+            "prompt": "",
+            "cover": "effects/cc2-cute_3d_plastic_icon.webp"
+          }
+        ]
+      },
+      {
+        "id": "style-A",
+        "name": "视觉风格",
+        "when": {
+          "category": [
+            "A"
+          ]
+        },
+        "choices": [
+          {
+            "id": "cc2-handdrawn_knowledge_card",
+            "name": "手绘知识风",
+            "prompt": "整体风格像高质量中文知识博主的手绘知识图解系统：暖白纸感背景，黑灰细线手绘，低饱和浅色块，中文手写字，自然成熟，克制精致，留白充足，轻商业内容资产感。",
+            "cover": "effects/cc2-handdrawn_knowledge_card.webp"
+          },
+          {
+            "id": "cc2-study_note_card",
+            "name": "学习笔记风",
+            "prompt": "整体风格为学习笔记风：米白纸张背景，中间是一张带轻微阴影的笔记纸卡片，周围有胶带、回形针、便签、贴纸等学习手账元素。使用低饱和浅紫、浅黄、奶油白、深绿色配色。标题醒目，正文分区清晰，搭配少量手绘学习图标和简笔插画。整体像精心整理的学习笔记、小红书知识卡片或高质量学习手账，",
+            "cover": "effects/cc2-study_note_card.webp"
+          },
+          {
+            "id": "cc2-pastel_learning_pyramid",
+            "name": "粉彩金字塔风",
+            "prompt": "整体风格为粉彩金字塔风：白色或米白纸张纹理背景，主体是柔和粉彩笔刷绘制的分层金字塔、阶梯或漏斗。每层使用低饱和粉色、橙色、黄色、薄荷绿、浅蓝、浅紫等色块。文字像手写笔记，搭配虚线、箭头、百分比、小标签。整体轻松、清楚、学习感强，像手绘学习方法海报。",
+            "cover": "effects/cc2-pastel_learning_pyramid.webp"
+          },
+          {
+            "id": "cc2-childlike_cultural_infographic",
+            "name": "童趣科普风",
+            "prompt": "整体风格为童趣科普风：白色纸张背景，黑色手绘边框，水彩手绘插画，线条自然、有童趣。画面包含多个文化物件、可爱人物、虚线箭头、标签说明和气泡旁白。配色温和，像少儿文化科普海报、儿童绘本知识页或课堂小报。文字清楚但",
+            "cover": "effects/cc2-childlike_cultural_infographic.webp"
+          },
+          {
+            "id": "cc2-quirky_doodle_character_flow",
+            "name": "怪诞小人风",
+            "prompt": "整体风格为怪诞小人风：16:9 横版，纯白背景，大量留白，黑色细线手绘，线条自然略带抖动。画面中有一个或多个怪诞小人角色；优先参考内置校准样图目录 assets/examples/xiaohei/ 的小黑 IP 稳定特征，但",
+            "cover": "effects/cc2-quirky_doodle_character_flow.webp"
+          },
+          {
+            "id": "cc2-real_object_doodle_composite",
+            "name": "实物涂鸦风",
+            "prompt": "整体风格为实物涂鸦风：干净白色或暖白纸张背景，真实日常物品被物理放置在画面中，并与黑色手绘线稿角色无缝结合。真实物品必须成为角色或场景的关键部分，例如头、头发、大脑、身体、负担、心脏、武器、衣服、道具或爆炸效果。手绘部分使用简单黑色墨线，像快速漫画草图，表情夸张、动作明确、幽默而有情绪。画面通过真实物品和线稿之间的语义错位形成视觉双关，既聪明又易懂。背景极简，大量留白，真实物品有自然光影和摄影质感。可以加入一句短手写吐槽文字。",
+            "cover": "effects/cc2-real_object_doodle_composite.webp"
+          },
+          {
+            "id": "cc2-editorial_line_infographic_poster",
+            "name": "竖版线稿长图风",
+            "prompt": "整体风格为竖版线稿长图风：适合把流程、教程、规则、方法论、SOP、AI 工作流和项目复盘做成竖版 9:16 中文知识长图。画面使用白色或暖白纸张背景，顶部是粗黑大标题和短副标题，中段用 2x2 或纵向多面板卡片组织信息，底部放总结区或行动清单。视觉语言参考 modern editorial line system：黑白线稿人物、几何扁平比例、简单表情、城市生活/办公场景、代码窗口、文件夹、便签、放大镜、箭头、图标和规则卡。排版像中文杂志信息图：粗细线对比、圆角边框、编号黑色圆点、强层级、大留白，少量低饱和浅黄色、淡紫色、浅橙或浅绿色只用于强调块、提示框和状态标记。文字可以比普通配图更多，但必须短句化、分区清楚、可读；优先 4-6 个模块，每个模块只讲一个动作或判断。",
+            "cover": "effects/cc2-editorial_line_infographic_poster.webp"
+          }
+        ]
+      },
+      {
+        "id": "style-B",
+        "name": "视觉风格",
+        "when": {
+          "category": [
+            "B"
+          ]
+        },
+        "choices": [
+          {
+            "id": "cc2-oriental_editorial_illustration",
+            "name": "典籍山水风",
+            "prompt": "整体风格为典籍山水风：暖白宣纸质感背景，低饱和蓝金配色，石青、金色、米白、墨灰为主，画面像高端文化杂志或图书封面。主体使用巨大文化隐喻物，例如打开的古籍、卷轴、山河、地图、书页、河流。加入少量微缩人物，人物像行走在典籍和山水之间。整体诗意、克制、留白充足，有历史感、文化感、东方美学和高级出版物质感。",
+            "cover": "effects/cc2-oriental_editorial_illustration.webp"
+          },
+          {
+            "id": "cc2-minimal_healing_metaphor_comic",
+            "name": "治愈漫画风",
+            "prompt": "整体风格为极简治愈隐喻漫画风：暖白纸张纹理背景，大量留白，黑色手绘线条，线条自然略带抖动。画面中有一个小小的圆脸小孩，黑色短发，穿黄色连帽衫或黄色上衣，黑色短裤，白色小鞋，脸颊有浅粉色腮红。用极少的道具表达情绪隐喻，例如花、浇水壶、充电线、爱心、磁铁、云朵、太阳、旗子、文字雨。配色极简，只使用黑白、黄色、少量红色和浅粉。画面安静、温柔、治愈、像成人内在小孩漫画或极简情绪绘本。",
+            "cover": "effects/cc2-minimal_healing_metaphor_comic.webp"
+          },
+          {
+            "id": "cc2-black_void_glowing_hands",
+            "name": "黑场肢体风",
+            "prompt": "整体风格为黑场肢体风：纯黑背景，大量留黑，画面中只有几只手、手臂或身体局部从黑暗中浮现，边缘有柔和白色轮廓光，主体部分渐隐到黑暗里。构图极简但有强烈心理隐喻，表达触达、连接、孤独、寻找、求助、关系张力。文字极少，像艺术展海报或心理主题封面。",
+            "cover": "effects/cc2-black_void_glowing_hands.webp"
+          },
+          {
+            "id": "cc2-oriental_floral_minimal_editorial",
+            "name": "花艺留白风",
+            "prompt": "整体风格为花艺留白风：浅色纸张或墙面肌理背景，大面积留白，画面中使用红色花瓣、花枝、圆月、水面倒影、小鸟、女性侧脸或优雅剪影作为核心意象。色彩克制，以象牙白、浅青、灰绿、墨色、红色和淡粉为主。构图安静、诗意、精致，有东方美学、文学杂志和高端花艺海报质感。",
+            "cover": "effects/cc2-oriental_floral_minimal_editorial.webp"
+          },
+          {
+            "id": "cc2-zen_ink_philosophy_poster",
+            "name": "禅意水墨风",
+            "prompt": "整体风格为禅意水墨风：米白宣纸质感背景，大面积留白，黑色水墨笔触作为主体，搭配一个红色或粉色圆日。画面中可以有极小的人物剪影、行者、武士、僧人、松树、山石、路径或远山。构图极简，文字像哲学格言或书页排版，可以中英混排，少量红色印章点缀。整体安静、克制、东方、内省、有修行感。",
+            "cover": "effects/cc2-zen_ink_philosophy_poster.webp"
+          },
+          {
+            "id": "cc2-minimal_line_art",
+            "name": "线条艺术风",
+            "prompt": "整体风格为线条艺术风：纯白或暖白背景，大量留白，用极简黑色线条表达主体。线条可以是连续一笔画，也可以是少量克制的轮廓线，线条自然流动、干净、轻盈。画面只保留最关键的人物姿态、关系动作、场景轮廓或概念符号，不画复杂细节。允许根据主题加入少量点缀色，例如浅粉爱心、黄色灯泡、浅蓝远方、红色重点或浅灰阴影。整体安静、优雅、克制、有情绪和概念感。",
+            "cover": "effects/cc2-minimal_line_art.webp"
+          },
+          {
+            "id": "cc2-expressive_3d_quirky_character",
+            "name": "3D怪表情风",
+            "prompt": "整体风格为3D怪表情风：极简白色、浅灰或浅米色背景，大量留白，一个圆润夸张的 3D 小人角色作为主视觉。参考内置校准样图 assets/examples/3d_quirky/ 的角色质感、表情强度、动作夸张度和极简背景，但",
+            "cover": "effects/cc2-expressive_3d_quirky_character.webp"
+          },
+          {
+            "id": "cc2-giant_chinese_concept_poster",
+            "name": "大字海报风",
+            "prompt": "整体风格为大字海报风：高级中文概念海报，竖版 3:4 或 4:5，巨大中文主标题是绝对主体，字形清晰完整、无错字、无缺笔，占据画面 45%-75%。画面必须先理解输入文字的表层含义、深层寓意、情绪气质、文化联想、人物命运感和隐含张力，再自动决定最适合的字体气质、构图、色彩和视觉隐喻。人物、物体、空间或象征元素必须与大字发生关系，例如字中开门、字里藏城市、字的缝隙透出风景、字像建筑、字像墙、字像路、字像牢笼、字像窗、字像裂缝、字被光穿透、人物站在字下或走入字中。大字是第一视觉，隐喻图像是第二视觉，小字是第三视觉。小字只保留三处：左上角 2-4 个关键词，右侧竖排一句命运感短句，左下角一句传播力总结句。整体高级、极简、克制、展览级，有强排版、强隐喻、强情绪、强记忆点。",
+            "cover": "effects/cc2-giant_chinese_concept_poster.webp"
+          }
+        ]
+      },
+      {
+        "id": "style-C",
+        "name": "视觉风格",
+        "when": {
+          "category": [
+            "C"
+          ]
+        },
+        "choices": [
+          {
+            "id": "cc2-premium_product_ad_poster",
+            "name": "产品海报风",
+            "prompt": "整体风格为产品海报风：竖版高级商业广告海报，产品是绝对主角，使用高质量商业摄影或超真实 CGI 渲染，产品清晰锐利、材质真实、细节丰富、光影专业。产品占画面 35%-70%，边缘锐利、结构可信，不能被人物或文字抢走主体地位。根据产品属性自动选择最适合的广告创意方向：英雄近景、时尚巨物、极端场景、爆炸拆解、微缩人物互动或生活方式大片。画面需要具有强第一视觉、强产品质感、强卖点表达和高级品牌感。可使用巨大标题、功能卖点标注、细线说明、图标、数字信息、品牌式排版。背景干净、有设计感，色彩根据产品和品牌气质自动选择。整体像高端电商首图、科技新品发布海报、时尚杂志广告或产品工程解析图。",
+            "cover": "effects/cc2-premium_product_ad_poster.webp"
+          },
+          {
+            "id": "cc2-frosted_glass_editorial",
+            "name": "磨砂情绪风",
+            "prompt": "整体风格为磨砂情绪风：画面像隔着一层半透明磨砂玻璃观看人物、身体局部或情绪化物体，主体轮廓被柔和模糊，只露出局部阴影、形状和深色轮廓。背景为低饱和冷灰、灰绿、雾白或浅蓝色，大量留白，构图极简。文字采用现代极简排版，可以用少量亮黄色或黑色作为强调。整体像艺术节、音乐节、设计展或高级品牌海报，安静、神秘、克制、疏离。",
+            "cover": "effects/cc2-frosted_glass_editorial.webp"
+          },
+          {
+            "id": "cc2-translucent_object_editorial",
+            "name": "透明物件风",
+            "prompt": "整体风格为透明物件风：低饱和米灰、浅灰绿或雾白背景，大量留白，中心放置一个由半透明玻璃、磨砂塑料、亚克力或柔软充气材质构成的抽象物件。物件内部可以有被磨砂遮挡的柔和彩色块，边缘有细腻高光、折射、阴影和真实材质感。文字使用现代无衬线排版，克制、干净、像高端设计工作室作品集或设计展海报。",
+            "cover": "effects/cc2-translucent_object_editorial.webp"
+          },
+          {
+            "id": "cc2-glassmorphism_gradient_blob",
+            "name": "玻璃气泡风",
+            "prompt": "整体风格为玻璃气泡风：浅灰白背景，主体是半透明液态玻璃 blob，有柔和的橙色、粉色、蓝色、青色渐变光晕，边缘有折射、高光和柔和阴影。文字与玻璃形体形成前后穿插，部分文字被磨砂玻璃模糊遮挡，部分文字清晰浮在前景。整体现代、轻盈、未来感、设计感强，但",
+            "cover": "effects/cc2-glassmorphism_gradient_blob.webp"
+          },
+          {
+            "id": "cc2-soft_neumorphism_ui",
+            "name": "柔光界面风",
+            "prompt": "整体风格为柔光界面风：浅灰白、淡蓝灰或雾白背景，UI 控件像从背景中柔和凸起或凹陷，带有细腻软阴影、内阴影和环境光。主体可以是搜索框、圆形控制器、滑杆、卡片或数字面板。可以加入少量暖橙、浅蓝、浅绿光晕作为反馈状态。整体干净、轻科技、柔和、安静，像高端智能产品界面或交互设计海报。",
+            "cover": "effects/cc2-soft_neumorphism_ui.webp"
+          },
+          {
+            "id": "cc2-minimal_line_shadow_brand",
+            "name": "线性品牌风",
+            "prompt": "整体风格为线性品牌风：浅灰白或淡蓝灰背景，大量留白，主体由极细黑灰线条构成一个巨大的数字、符号、字母或几何形。主体带有半透明长阴影、轻微折射和淡淡彩色光点。排版极简，像高端科技品牌发布会、手机新品海报或设计品牌主视觉。",
+            "cover": "effects/cc2-minimal_line_shadow_brand.webp"
+          },
+          {
+            "id": "cc2-white_mono_texture_editorial",
+            "name": "白色肌理风",
+            "prompt": "整体风格为白色肌理风：画面几乎只使用白色、浅灰和黑色，主体是白色材质痕迹，例如厚涂刷痕、纸张折痕、压痕、浮起边缘、光影切面或微妙纹理。大量留白，文字排版像高端编辑网页、艺术书页或设计作品集封面。整体安静、克制、深思感强。",
+            "cover": "effects/cc2-white_mono_texture_editorial.webp"
+          },
+          {
+            "id": "cc2-minimal_architecture_portfolio",
+            "name": "建筑线稿风",
+            "prompt": "整体风格为建筑线稿风：白色或浅灰纸张背景，大量留白，使用极细黑色线条、水平基准线、虚线路径、微型人物剪影和少量文字排版。画面像建筑设计作品集封面、空间叙事图或设计学院 portfolio。整体冷静、克制、理性，有路径感和空间感。",
+            "cover": "effects/cc2-minimal_architecture_portfolio.webp"
+          },
+          {
+            "id": "cc2-editorial_line_character",
+            "name": "编辑线稿风",
+            "prompt": "整体风格为编辑线稿风：现代编辑设计语言，黑白极简线稿人物，干净扁平几何比例，简单脸部，风格化身体。画面把主题转译成日常城市生活场景，例如通勤、手机使用、阅读、购物、自拍、行走、休息、听音乐、工作和多任务处理。使用杂志式大标题、非对称排版层级、大量留白和强版面块。人物主体保持黑白单色，柔和色块只用于背景、包装、UI 面板、产品标签和分区块。点缀色可用柔黄、低饱和紫、暖橙、低饱和粉和奶油白。整体像品牌视觉系统、杂志插画、网站首屏、包装或多面板 campaign board。",
+            "cover": "effects/cc2-editorial_line_character.webp"
+          },
+          {
+            "id": "cc2-editorial_object_annotation_card",
+            "name": "具象标注风",
+            "prompt": "整体风格为具象标注风：纯白或暖白背景，大量留白，左侧是大号现代无衬线标题、副标题和三条原则列表，右侧是一个高清真实具象物品作为核心隐喻。物品可以是植物、叶子、花、石头、钥匙、镜子、指南针、绳子、书、杯子、灯泡、地图等，不局限于植物。物品具有真实摄影质感、自然阴影、细腻纹理和局部细节，像被放在白纸上的研究对象。画面周围加入虚线箭头、小圆点定位、括号、波浪下划线、手写注释、手绘星星、小爱心和下划线等标注系统，并加入一个极简手绘小人作为观察者或操作者。整体像高级编辑知识卡片、设计方法论页或 AI playbook 页面。",
+            "cover": "effects/cc2-editorial_object_annotation_card.webp"
+          },
+          {
+            "id": "cc2-isometric_modular_system",
+            "name": "轴测模块系统风",
+            "prompt": "整体风格为轴测模块系统风：统一等距/轴测视角，所有物体服从同一套斜向网格和轴线，远近不缩放，不使用戏剧化透视。画面像高端产品官网、SaaS 架构图、城市地图、服务流程图或品牌插画体系。主体由可组合模块构成：平台、方块、楼层、路径、台阶、管道、桥、门、窗口、浮动信息卡片、微型人物和图标。顶面承载路径、地图或平面关系；侧面承载层级、结构和状态；标签短而清楚。配色低饱和，常用米白、浅蓝、浅绿、浅黄、深蓝灰，线条统一，阴影轻微。重点对象通过尺寸、位置、颜色和描边控制优先级。适合解释系统、流程、空间、路线、组件关系和品牌系列。",
+            "cover": "effects/cc2-isometric_modular_system.webp"
+          },
+          {
+            "id": "cc2-monochrome_system_editorial",
+            "name": "黑白系统风",
+            "prompt": "整体风格为黑白系统风：黑白灰单色，高对比，白色或浅灰背景，巨型黑色粗体中文或英文字作为主视觉，搭配细线网格、编号、条形码、页码、REF 编号、模块分隔线和工业化信息排版。画面中使用系统隐喻物件，例如透明档案盒、索引卡、文件柜、锁、阶梯、门、路径线、路线图、货船、集装箱、柱状图、微缩人物等，表达知识封装、方法系统、SOP、路径判断、流程标准化或规模化分发。构图像高级方法论手册、SOP 封面、品牌 guideline、工业设计板或专业知识产品封面。整体冷静、专业、系统、权威、可执行。",
+            "cover": "effects/cc2-monochrome_system_editorial.webp"
+          }
+        ]
+      },
+      {
+        "id": "style-D",
+        "name": "视觉风格",
+        "when": {
+          "category": [
+            "D"
+          ]
+        },
+        "choices": [
+          {
+            "id": "cc2-acrylic_dimensional_type",
+            "name": "亚克力字风",
+            "prompt": "整体风格为亚克力字风：标题文字被设计成真实可触摸的 3D 字母物件，材质包括透明亚克力、半透明彩色塑料、线框金属、磨砂玻璃或纸质。背景为干净白色或浅灰摄影棚，光线柔和，字母投下自然阴影。整体年轻、现代、轻盈、有品牌设计感。",
+            "cover": "effects/cc2-acrylic_dimensional_type.webp"
+          },
+          {
+            "id": "cc2-embossed_typography_poster",
+            "name": "纸雕字体风",
+            "prompt": "整体风格为纸雕字体风：文字本身作为主视觉，使用同色系纸张浮雕、凹刻、压痕、挖空和柔和阴影来呈现立体感。背景是白色、浅灰、米色或牛皮纸质感，整体接近单色，极简、大量留白、安静、高级，像艺术书封、设计海报或品牌口号页。",
+            "cover": "effects/cc2-embossed_typography_poster.webp"
+          },
+          {
+            "id": "cc2-transparent_architectural_type",
+            "name": "透明字境风",
+            "prompt": "整体风格为透明字境风：浅灰或雾白背景，画面中心是一个巨大的数字、字母或汉字，像透明玻璃、水晶或亚克力建筑。字体内部有云雾、天空、山体、光线、微型人物或空间场景，边缘有清晰的玻璃折射和细白线轮廓。整体超现实、安静、宏大、有建筑空间感和高级封面质感。",
+            "cover": "effects/cc2-transparent_architectural_type.webp"
+          },
+          {
+            "id": "cc2-fluffy_soft_typography",
+            "name": "毛绒字体风",
+            "prompt": "整体风格为毛绒字体风：文字本身是主视觉，字体由柔软的毛绒、毛巾布、羊羔绒、绒线或蓬松纤维构成，边缘有细密绒毛，触感柔软。背景为白色、奶油色或浅灰色，光线柔和，文字投下自然阴影。可以加入小星星、笑脸、暖光或少量可爱符号。整体温暖、治愈、可爱、轻松。",
+            "cover": "effects/cc2-fluffy_soft_typography.webp"
+          },
+          {
+            "id": "cc2-cloud_typography_cover",
+            "name": "云朵字体风",
+            "prompt": "整体风格为云朵字体风：蓝天或青蓝渐变天空背景，标题文字由真实蓬松的白云组成，云朵边缘柔软、自然、立体，有阳光照射和云影。画面开阔、明亮、向上，带有希望、成长、疗愈和新开始的感觉。可以加入少量小云、阳光、远处山影或天空层次。",
+            "cover": "effects/cc2-cloud_typography_cover.webp"
+          },
+          {
+            "id": "cc2-foam_bubble_typography",
+            "name": "泡沫字体风",
+            "prompt": "整体风格为泡沫字体风：蓝色湿润瓷砖或浴室墙面背景，表面有水滴、泡泡、凝结水珠和高光反射。标题文字一部分是醒目的扁平粗体字，一部分是由白色清洁泡沫、海绵或肥皂泡组成的立体字，边缘有泡孔和湿润质感。整体清爽、有能量、广告海报感强，适合表达焕新、清洁、重启、梦想变大。",
+            "cover": "effects/cc2-foam_bubble_typography.webp"
+          },
+          {
+            "id": "cc2-luxury_gold_typography",
+            "name": "金属奢华风",
+            "prompt": "整体风格为金属奢华风：浅米色、象牙白或暖灰背景，标题使用金色、香槟金或银色立体 serif 字体，具有金属反射、高光、斜面、柔和投影和高级光泽。画面排版克制，加入少量细线图标、装饰线和小号说明文字。整体像高端品牌、节日庆典、颁奖活动或奢华餐饮海报。",
+            "cover": "effects/cc2-luxury_gold_typography.webp"
+          },
+          {
+            "id": "cc2-semantic_material_typography",
+            "name": "语义字体风",
+            "prompt": "整体风格为语义字体风：文字本身是画面主角，根据标题含义自动选择最贴合语义的真实材质、物体结构或自然纹理来构成字体。字体可以由木板、石头、苔藓、沙尘、蜂蜜、水果、金属机械、玻璃、纸张、布料、火焰、水、云朵、泥土、齿轮、线稿或混合材料构成。材质必须服务内容含义，而不是随机装饰。画面背景简洁，通常为白色、浅灰或干净摄影棚背景，保留大量留白。文字要醒目、可读、有强烈触感和真实光影。可以加入少量副标题、标签或编辑说明，但",
+            "cover": "effects/cc2-semantic_material_typography.webp"
+          },
+          {
+            "id": "cc2-glyph_object_imagery",
+            "name": "字物意象风",
+            "prompt": "整体风格为字物意象风：以用户输入的文字、观点或金句为核心，先理解其表层含义、深层寓意、情绪、隐喻和传播点，再选择一个最贴切的具象物品、动作或场景作为视觉载体。让文字与物品形态高度融合：文字可以组成物体轮廓、填充物体内部、沿着边缘弯曲、成为动作轨迹、变成纹理、枝叶、蒸汽、水流、尾巴、影子或结构。画面以手写书法字、粗黑墨迹、干刷笔触、极简线稿、大量留白为主，辅以少量点睛色和小红色印章。整体要有东方手写感、幽默感、意境感和设计巧思。",
+            "cover": "effects/cc2-glyph_object_imagery.webp"
+          }
+        ]
+      },
+      {
+        "id": "style-E",
+        "name": "视觉风格",
+        "when": {
+          "category": [
+            "E"
+          ]
+        },
+        "choices": [
+          {
+            "id": "cc2-retro_minimal_poster_illustration",
+            "name": "复古海报风",
+            "prompt": "整体风格为复古海报风：米白旧纸背景，轻微复古纸张纹理，大面积纯色块构成主体，常用钴蓝、芥末黄、米白、少量黑色。人物和物件高度几何化、简化，像中世纪现代海报、复古书封、丝网印刷或版画插画。构图简洁，留白充足，字体克制优雅。",
+            "cover": "effects/cc2-retro_minimal_poster_illustration.webp"
+          },
+          {
+            "id": "cc2-editorial_balloon_collage",
+            "name": "气球拼贴风",
+            "prompt": "整体风格为气球拼贴风：白色纸张背景，大量留白，主体由几个半透明彩色圆片组成，像气球、光片或抽象希望符号。圆片颜色可以是粉色、橙色、黄色、深蓝、紫色，带透明叠加和投影。下方加入灰黑色细线素描人物、购物车、篮子、船、平台等叙事元素，用细线连接到圆片。文字采用粗体黑色编辑排版，像高质量品牌广告或企业文化海报。",
+            "cover": "effects/cc2-editorial_balloon_collage.webp"
+          },
+          {
+            "id": "cc2-paper_cut_profile_silhouette",
+            "name": "纸雕剪影风",
+            "prompt": "整体风格为纸雕剪影风：白色或浅色纸张背景，主体是一个单色纸雕剪影，通常是人物侧脸、头像、动物或象征物。剪影内部嵌入行业相关元素，例如桥梁、城市、工具、设备、书本、树木、道路或系统结构。剪影有纸张厚度、切割边缘和真实投影。配色克制，可以使用红色、深蓝、黑色或单色。",
+            "cover": "effects/cc2-paper_cut_profile_silhouette.webp"
+          },
+          {
+            "id": "cc2-torn_paper_note_minimal",
+            "name": "撕纸便签风",
+            "prompt": "整体风格为撕纸便签风：大面积米色或暖灰纸张背景，中心或偏下放一小片白色撕裂纸条，边缘不规则，有真实纸张纤维和柔和投影。纸条上只写一个词或一句非常短的话。构图极简、大量留白、安静、私密，像信念便签、心理提醒卡或每日一句。",
+            "cover": "effects/cc2-torn_paper_note_minimal.webp"
+          },
+          {
+            "id": "cc2-embroidered_patch_brand",
+            "name": "刺绣徽章风",
+            "prompt": "整体风格为刺绣徽章风：背景是柔软织物、帆布、棉布或牛仔布，主体由皮革贴片、刺绣布标、缝线和补丁组成。标题或标志像缝在布料上的徽章，有真实皮革纹理、针脚、边缘包边、轻微阴影和手工质感。颜色可使用复古红、黄、蓝、绿和米白。整体像学院风徽章、品牌补丁、服饰标签或设计师工具包封面。",
+            "cover": "effects/cc2-embroidered_patch_brand.webp"
+          }
+        ]
+      },
+      {
+        "id": "style-F",
+        "name": "视觉风格",
+        "when": {
+          "category": [
+            "F"
+          ]
+        },
+        "choices": [
+          {
+            "id": "cc2-miniature_map_life_scene",
+            "name": "微缩地图风",
+            "prompt": "整体风格为微缩地图风：背景是浅色地图、城市平面图、地铁路线图或世界地图，带柔和景深和轻微模糊。画面中放置几个微缩人物，像小模型一样站在不同地点，形成过去的自己与现在的自己之间的对话。主标题和文案像印在地图上的路标、坐标或路线说明。配色柔和，常用浅蓝、淡绿、米白、灰蓝。",
+            "cover": "effects/cc2-miniature_map_life_scene.webp"
+          },
+          {
+            "id": "cc2-miniature_checklist_scene",
+            "name": "微缩清单风",
+            "prompt": "整体风格为微缩清单风：背景是一张巨大清单、计划表、任务表或笔记纸，上面有复选框、表格线、打勾符号和淡化文字。几个微缩人物像小模型一样在纸面上工作、打勾、画线、搬运目标或完成任务。画面采用斜俯视角，景深柔和，配色为米色、浅灰、淡黄和深灰文字。整体像执行力、项目管理或习惯养成主题的温柔广告海报。",
+            "cover": "effects/cc2-miniature_checklist_scene.webp"
+          },
+          {
+            "id": "cc2-isometric_timeline_miniature",
+            "name": "时间微缩风",
+            "prompt": "整体风格为时间微缩风：使用 45° 等距俯视视角，创建一个横向展开的微型 3D 时间轴展台。画面像微型博物馆、桌面沙盘或精致教育插画。底座被分成 4-6 个清晰时代区域，从左到右展示主题从早期到现代的演化。每个区域放置该时代最具代表性的物件、工具、设备、环境或技术，并加入少量微型人物与场景互动。顶部居中放大标题，下方放副标题和极简时间轴图标。整体材质柔和、干净、精致，光线均匀，背景为纯色或柔和渐变。",
+            "cover": "effects/cc2-isometric_timeline_miniature.webp"
+          },
+          {
+            "id": "cc2-fabric_micro_scene_ad",
+            "name": "布料微缩风",
+            "prompt": "整体风格为布料微缩风：背景是真实织物、衬衫、布料、皮革或服装局部，能看到纤维纹理、纽扣、缝线和褶皱。主题文字或数字像刺绣、织纹、印花或补丁一样出现在布料上。几个微缩人物像模型工人一样在文字周围工作、缝制、绘制、修补或协作。画面有真实摄影感、浅景深和品牌广告质感，适合表达匠心、劳动、细节和工艺。",
+            "cover": "effects/cc2-fabric_micro_scene_ad.webp"
+          },
+          {
+            "id": "cc2-giant_letter_lifestyle_scene",
+            "name": "巨字生活风",
+            "prompt": "整体风格为巨字生活风：纯色摄影棚背景，通常是深蓝、浅蓝、白色或品牌色；画面中心是巨大的立体白色字母或中文文字结构，每个字母像一个可进入的小空间。人物在字母中学习、开会、阅读、陪伴、休息或互动，形成温暖的生活场景。光线柔和，阴影真实，排版极简，像高端品牌广告或系列视觉海报。",
+            "cover": "effects/cc2-giant_letter_lifestyle_scene.webp"
+          },
+          {
+            "id": "cc2-crowd_typography_scene",
+            "name": "人群造字风",
+            "prompt": "整体风格为人群造字风：白色或浅灰色巨大地面空间，高空俯视视角，大量真实微缩小人按照主题排列成一个有意义的巨大文字、数字、符号、图表或隐喻图形。小人有真实服装颜色和自然长阴影，部分人物成群，部分人物零散分布，形成社会观察感。文字排版像印在地面上，主标题使用粗黑中文字体，副标题较小，顶部可加入杂志栏目、目录、页码和灰色刊名，整体像财经杂志、深度报道或社会议题封面。",
+            "cover": "effects/cc2-crowd_typography_scene.webp"
+          }
+        ]
+      },
+      {
+        "id": "style-Z",
+        "name": "视觉风格",
+        "when": {
+          "category": [
+            "Z"
+          ]
+        },
+        "choices": [
+          {
+            "id": "cc2-dark_neon_search_ui",
+            "name": "霓虹搜索风",
+            "prompt": "整体风格为霓虹搜索风：纯黑深空背景，彩色霓虹光带或光环在画面中穿梭，带有细腻颗粒噪点和柔和辉光。前景是一个半透明磨砂质感的搜索框、输入框或胶囊按钮，文字极少，像 AI 搜索产品的启动界面。可以加入一个极简白色小角色或小动物，增强探索感。整体神秘、现代、轻未来感、数字产品感。",
+            "cover": "effects/cc2-dark_neon_search_ui.webp"
+          },
+          {
+            "id": "cc2-scribble_furball_character_family",
+            "name": "毛球角色家族风",
+            "prompt": "整体风格为毛球角色家族风，必须锁定同一套 IP 造型：暖白纸张背景；近圆但不规整的乱线身体，由中等数量、粗细均匀的黑色手绘长线与大小环线自然交叉而成，中心略密、外缘较松，白底明显透出；外围保留数根逸出的大弧线。面部固定为两只紧贴、略有高低差的巨大纵向椭圆白眼和较小黑色椭圆瞳孔，眼睛直接嵌在线团中，不加眼镜式外框；没有常规鼻子，嘴巴只用极小弧线或情绪小口。四肢固定为粗细适中的纯黑单线、三至四指极简黑手和扁平黑色小椭圆脚。每个角色都必须戴同款明黄色长围巾：宽围巾横向包住身体下半部，右侧垂下一条带流苏的围巾尾，保留黑色褶皱线。角色变体只能改变瞳孔朝向、嘴型、动作和道具，不能改变乱线身体、眼睛比例、四肢画法和黄色围巾这四项固定识别特征。只使用黑、纸白和明黄色，整体有点乱、有点笨拙、机灵、温暖、童趣。",
+            "cover": "effects/cc2-scribble_furball_character_family.webp"
+          }
+        ]
+      },
+      {
+        "id": "style-H",
+        "name": "视觉风格",
+        "when": {
+          "category": [
+            "H"
+          ]
+        },
+        "choices": [
+          {
+            "id": "cc2-cute_3d_plastic_icon",
+            "name": "3D 新拟物风小图标",
+            "prompt": "3D 新拟物风小图标：主体是圆润可爱的 3D app icon，半哑光塑料或精致树脂材质，饱满圆角、柔和轮廓、轻微倒角、干净结构。使用主色、次色、点缀色形成清晰但柔和的多色分层；等距前视角居中，浅灰或白色棚拍背景，轻柔阴影。",
+            "cover": "effects/cc2-cute_3d_plastic_icon.webp"
+          },
+          {
+            "id": "cc2-candy_glass_3d_icon",
+            "name": "3D 糖果风格图标",
+            "prompt": "3D 糖果风格图标：主体像光滑糖果或磨砂半透明玻璃，圆润极简几何，低对比、清爽可爱。使用同色系粉彩主色和辅助色，带奶白细节、柔和内部模糊、边缘微光、丝滑亚克力质感；3/4 顶前视角，纯白背景，轻接触阴影。",
+            "cover": "effects/cc2-candy_glass_3d_icon.webp"
+          },
+          {
+            "id": "cc2-airbnb_soft_miniature_icon",
+            "name": "Airbnb 风软拟物图标",
+            "prompt": "Airbnb 风软拟物图标：主体是温暖生活方式 3D miniature，小玩具模型般的大块面、粗圆比例、柔和圆边和哑光 clay-like 表面。可加入 1-2 个简单辅助物，形成 cozy 场景；使用低饱和暖色主色、辅助色、点缀色；暖白背景、柔和棚拍灯光、轻接触阴影。",
+            "cover": "effects/cc2-airbnb_soft_miniature_icon.webp"
+          },
+          {
+            "id": "cc2-circular_2_5d_vector_icon",
+            "name": "圆形轻拟物风格图标",
+            "prompt": "圆形轻拟物风格图标：柔和 2.5D 轴测矢量插画，像中文移动 App 金刚区功能图标。使用一个干净的圆形粉彩渐变背景作为裁切边界；主体占圆形约 72%-76%，略低于中心，使用分层矢量形状、柔和渐变、内阴影、边缘高光和清晰色块边界。",
+            "cover": "effects/cc2-circular_2_5d_vector_icon.webp"
+          },
+          {
+            "id": "cc2-soft_frosted_glass_icon",
+            "name": "软糖风格图标",
+            "prompt": "软糖风格图标：单个独立主体置于纯白背景，整体为柔软奶霜式 glassmorphism。使用奶白半透明磨砂玻璃、层叠半透明表面、圆润边缘、轻微景深和柔和折射；主体后方有主色/辅助色的柔雾光晕，颜色透过磨砂材质扩散。",
+            "cover": "effects/cc2-soft_frosted_glass_icon.webp"
+          },
+          {
+            "id": "cc2-circular_3d_texture_icon",
+            "name": "环形 3D 质感图标",
+            "prompt": "环形 3D 质感图标：系统级现代 3D app icon，1:1 方形画布，白色外背景，中心是大圆形低饱和马卡龙渐变底。圆形只是平面渐变背景，不是 3D 圆盘；内部是柔软 3D 拟物主体，低饱和同色系、奶油质感、圆润厚边、必要结构简化。主体略放大并被圆形底部裁切约 15%，3/4 等距视角，柔和左上光和轻微背后阴影。",
+            "cover": "effects/cc2-circular_3d_texture_icon.webp"
+          },
+          {
+            "id": "cc2-frosted_glass_ui_icon",
+            "name": "磨砂玻璃质感小图标",
+            "prompt": "磨砂玻璃质感小图标：极简分层 UI 图标，纯白背景、居中构图、没有外框。使用重叠圆角 UI 图层或简单几何来表达主体；超大 squircle 圆角、前层约 55% 半透明磨砂覆盖，后层同色系渐变并轻微上/左偏移，边缘柔和模糊，像 CSS backdrop-filter blur。可加入一个小圆角强调色装饰点。",
+            "cover": "effects/cc2-frosted_glass_ui_icon.webp"
+          },
+          {
+            "id": "cc2-pastel_reward_badge_icon",
+            "name": "少女风奖牌图标",
+            "prompt": "少女风奖牌图标：可爱柔软的移动 App reward badge，紧凑居中，半扁平 2.5D 卡通 UI 风格。主体是小盾牌奖牌或圆润徽章，可有柔和翅膀丝带、底部小星星/小花章、中心大号数字或极短字；粉彩渐变从主色到辅助色，半透明珐琅质感、低对比内阴影、柔和边缘光。浅色干净背景、柔和模糊投影、1:1 画幅。",
+            "cover": "effects/cc2-pastel_reward_badge_icon.webp"
+          }
+        ]
+      }
+    ]
   }
 ];
