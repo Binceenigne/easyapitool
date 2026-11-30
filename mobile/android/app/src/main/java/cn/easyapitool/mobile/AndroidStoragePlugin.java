@@ -661,25 +661,34 @@ public class AndroidStoragePlugin extends Plugin {
     @PluginMethod
     public void savePixelGrid(PluginCall call) {
         String resourceId = safeId(call.getString("resourceId"));
+        String setId = safeId(call.getString("setId", resourceId));
         String format = call.getString("format", "png");
         String mime = "image/" + format;
         String dataUrl = call.getString("dataUrl", "");
-        String prefix = "data:" + ("gif".equals(format) ? mime : "image/png") + ";base64,";
+        String nativeDataUrl = call.getString("nativeDataUrl", "");
+        String nativeFormat = "gif".equals(format) ? "gif" : "png";
+        String prefix = "data:image/" + nativeFormat + ";base64,";
+        long maxPayload = ((MAX_ASSET_BYTES + 2) / 3) * 4;
         if (resourceId.isEmpty() || !java.util.Arrays.asList("png", "jpeg", "webp", "gif").contains(format)
-            || !dataUrl.startsWith(prefix) || dataUrl.length() - prefix.length() > ((MAX_ASSET_BYTES + 2) / 3) * 4) {
+            || !dataUrl.startsWith(prefix) || dataUrl.length() - prefix.length() > maxPayload
+            || (!nativeDataUrl.isEmpty() && (!nativeDataUrl.startsWith(prefix) || nativeDataUrl.length() - prefix.length() > maxPayload))) {
             call.reject("像素画保存参数无效");
             return;
         }
         ioExecutor.execute(() -> {
-            File target = null;
+            List<File> staged = new ArrayList<>();
             try {
                 File[] old = database.pathsFor(resourceId);
-                File source = old.length > 0 ? old[0] : null;
+                File source = old.length == 0 ? null : old[3] != null ? old[3] : old[0];
                 if (source == null || !isManagedPath(source) || !source.isFile()) {
                     throw new IOException("像素画源文件不存在");
                 }
+                File directory = new File(getContext().getFilesDir(), "easyapitool/assets/" + (setId.isEmpty() ? resourceId : setId) + "/Output");
+                if (!isManagedPath(directory) || !directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+                    throw new IOException("无法创建像素画输出目录");
+                }
                 byte[] bytes = Base64.decode(dataUrl.substring(prefix.length()), Base64.DEFAULT);
-                DirectImageApi.Image image = DirectImageApi.validateImage(bytes, format);
+                DirectImageApi.Image image = DirectImageApi.validateImage(bytes, nativeFormat);
                 if ("jpeg".equals(format) || "webp".equals(format)) {
                     Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                     if (bitmap == null) throw new IOException("恢复后的像素画无法解码");
@@ -696,20 +705,42 @@ public class AndroidStoragePlugin extends Plugin {
                 } else if (!mime.equals(image.mime())) {
                     throw new IOException("恢复后的像素画格式无效");
                 }
-                target = File.createTempFile(resourceId + "-pixels-", suffixForMime(mime), source.getParentFile());
+                File target = File.createTempFile(resourceId + "-standard-", suffixForMime(mime), directory);
+                staged.add(target);
                 long size = copyLimited(new ByteArrayInputStream(bytes), target, MAX_ASSET_BYTES);
-                if (!database.replacePixelGrid(resourceId, target, mime, size)) {
+                File nativePath = null;
+                JSObject nativeResult = null;
+                if (!nativeDataUrl.isEmpty()) {
+                    byte[] nativeBytes = Base64.decode(nativeDataUrl.substring(prefix.length()), Base64.DEFAULT);
+                    DirectImageApi.Image nativeImage = DirectImageApi.validateImage(nativeBytes, nativeFormat);
+                    int scale = image.width() / nativeImage.width();
+                    if (!nativeImage.mime().equals("image/" + nativeFormat) || scale < 2
+                        || image.width() != nativeImage.width() * scale || image.height() != nativeImage.height() * scale) {
+                        throw new IOException("像素画的两个尺寸不匹配");
+                    }
+                    nativePath = File.createTempFile(resourceId + "-native-", suffixForMime(nativeImage.mime()), directory);
+                    staged.add(nativePath);
+                    long nativeSize = copyLimited(new ByteArrayInputStream(nativeBytes), nativePath, MAX_ASSET_BYTES);
+                    nativeResult = new JSObject().put("path", nativePath.getAbsolutePath())
+                        .put("width", nativeImage.width()).put("height", nativeImage.height())
+                        .put("format", nativeFormat).put("sizeBytes", nativeSize);
+                }
+                File sourcePath = File.createTempFile(resourceId + "-source-", suffixForMime(mimeForPath(source.getName())), directory);
+                staged.add(sourcePath);
+                copyLimited(new FileInputStream(source), sourcePath, MAX_ASSET_BYTES);
+                if (!database.replacePixelGrid(resourceId, target, nativePath, sourcePath, mime, size)) {
                     throw new IOException("待更新的作品不存在");
                 }
-                File saved = target;
-                target = null;
+                staged.clear();
                 for (File previous : old) {
                     if (previous != null && isManagedPath(previous)) previous.delete();
                 }
-                call.resolve(new JSObject().put("resourceId", resourceId).put("path", saved.getAbsolutePath())
-                    .put("mimeType", mime).put("sizeBytes", size).put("width", image.width()).put("height", image.height()));
+                JSObject result = new JSObject().put("resourceId", resourceId).put("path", target.getAbsolutePath())
+                    .put("mimeType", mime).put("sizeBytes", size).put("width", image.width()).put("height", image.height());
+                if (nativeResult != null) result.put("pixelNative", nativeResult);
+                call.resolve(result);
             } catch (Exception exception) {
-                if (target != null) target.delete();
+                for (File path : staged) path.delete();
                 call.reject("像素画保存失败：" + exception.getMessage(), exception);
             }
         });
@@ -1179,7 +1210,7 @@ public class AndroidStoragePlugin extends Plugin {
     private class StorageDatabase extends SQLiteOpenHelper {
 
         StorageDatabase() {
-            super(getContext(), "easyapitool-index.db", null, 3);
+            super(getContext(), "easyapitool-index.db", null, 4);
         }
 
         @Override
@@ -1189,6 +1220,8 @@ public class AndroidStoragePlugin extends Plugin {
                 "resource_id TEXT PRIMARY KEY," +
                 "local_path TEXT NOT NULL DEFAULT ''," +
                 "preview_path TEXT NOT NULL DEFAULT ''," +
+                "pixel_native_path TEXT NOT NULL DEFAULT ''," +
+                "pixel_source_path TEXT NOT NULL DEFAULT ''," +
                 "session_id TEXT NOT NULL DEFAULT ''," +
                 "set_id TEXT NOT NULL DEFAULT ''," +
                 "mime_type TEXT NOT NULL," +
@@ -1203,6 +1236,10 @@ public class AndroidStoragePlugin extends Plugin {
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 2) createKeyTable(db);
             else if (oldVersion < 3) db.execSQL("ALTER TABLE api_keys ADD COLUMN base_url TEXT NOT NULL DEFAULT ''");
+            if (oldVersion < 4) {
+                db.execSQL("ALTER TABLE assets ADD COLUMN pixel_native_path TEXT NOT NULL DEFAULT ''");
+                db.execSQL("ALTER TABLE assets ADD COLUMN pixel_source_path TEXT NOT NULL DEFAULT ''");
+            }
         }
 
         private void createKeyTable(SQLiteDatabase db) {
@@ -1278,10 +1315,12 @@ public class AndroidStoragePlugin extends Plugin {
             db.update("assets", values, "resource_id=?", new String[] { resourceId });
         }
 
-        boolean replacePixelGrid(String resourceId, File path, String mime, long size) {
+        boolean replacePixelGrid(String resourceId, File path, File nativePath, File sourcePath, String mime, long size) {
             ContentValues values = new ContentValues();
             values.put("local_path", path.getAbsolutePath());
             values.put("preview_path", path.getAbsolutePath());
+            values.put("pixel_native_path", nativePath == null ? "" : nativePath.getAbsolutePath());
+            values.put("pixel_source_path", sourcePath.getAbsolutePath());
             values.put("mime_type", mime);
             values.put("size_bytes", size);
             return getWritableDatabase().update("assets", values, "resource_id=?", new String[] { resourceId }) == 1;
@@ -1290,7 +1329,7 @@ public class AndroidStoragePlugin extends Plugin {
         File[] pathsFor(String resourceId) {
             try (Cursor cursor = getReadableDatabase().query(
                 "assets",
-                new String[] { "local_path", "preview_path" },
+                new String[] { "local_path", "preview_path", "pixel_native_path", "pixel_source_path" },
                 "resource_id=?",
                 new String[] { resourceId },
                 null,
@@ -1299,12 +1338,12 @@ public class AndroidStoragePlugin extends Plugin {
                 "1"
             )) {
                 if (!cursor.moveToFirst()) return new File[0];
-                String local = cursor.getString(0);
-                String preview = cursor.getString(1);
-                return new File[] {
-                    local.isEmpty() ? null : new File(local),
-                    preview.isEmpty() ? null : new File(preview)
-                };
+                File[] paths = new File[4];
+                for (int index = 0; index < paths.length; index++) {
+                    String path = cursor.getString(index);
+                    if (!path.isEmpty()) paths[index] = new File(path);
+                }
+                return paths;
             }
         }
 
@@ -1316,7 +1355,7 @@ public class AndroidStoragePlugin extends Plugin {
                 "assets",
                 new String[] {
                     "resource_id", "local_path", "preview_path", "session_id", "set_id",
-                    "mime_type", "size_bytes", "created_at"
+                    "mime_type", "size_bytes", "created_at", "pixel_native_path"
                 },
                 selection,
                 arguments,
@@ -1335,6 +1374,8 @@ public class AndroidStoragePlugin extends Plugin {
                     asset.put("mimeType", cursor.getString(5));
                     asset.put("sizeBytes", cursor.getLong(6));
                     asset.put("createdAt", cursor.getLong(7));
+                    String nativePath = cursor.getString(8);
+                    if (!nativePath.isEmpty() && new File(nativePath).isFile()) asset.put("pixelNativePath", nativePath);
                     assets.put(asset);
                 }
             }

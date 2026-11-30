@@ -1109,7 +1109,7 @@
                     ? ' 像素，已按模型的像素上限调整。' : ' 像素。分辨率越高通常用量越大。')
                     + (ratio === 'auto' && resolution !== 'sd' ? ' 智能比例优先采用提示词指定的构图，其次参考续作和参考图，缺省为方图。' : '');
             if (pixelGrid) {
-                resolutionLabel.dataset.imageTip += ' 成品按恢复出的原生像素网格保存。';
+                resolutionLabel.dataset.imageTip += ' 像素画按整倍数放大到所选边长以内，并同时保存原生网格。网格不明确时保留源图尺寸。';
             }
             const qualitySummary = document.getElementById('imageGenerationQualitySummary');
             qualitySummary.textContent = qualityLabels[window.imageEditState.quality] || '未开放';

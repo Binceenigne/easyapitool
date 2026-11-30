@@ -1,13 +1,13 @@
-// Visual recipes adapted from GPT_Image_Visual_Prompt_Library.md.
+// Visual recipes adapted from referenced open-source projects and original design.
 const IMAGE_VISUAL_SKILLS = [
   {
     "id": "paper-zine",
-    "summary": "把实景照片与纸面插画拼成一页小刊，突出撕纸边缘和纸纤维。",
-    "name": "拾景纸刊",
-    "title": "Gathered Scenes Zine · 拾景纸刊",
+    "summary": "从实景拼贴、影像蒸馏或极简留白制作独立纸刊。",
+    "name": "纸刊",
+    "title": "纸刊 · 拼贴与极简",
     "atlas": "print",
     "cell": 0,
-    "prompt": "用纸媒拼贴或印刷插画组织画面，保持参考场景的主要结构，呈现真实纸纤维和裁切边。",
+    "prompt": "",
     "steps": [
       {
         "id": "approach",
@@ -16,14 +16,20 @@ const IMAGE_VISUAL_SKILLS = [
           {
             "id": "1",
             "name": "实景拼贴",
-            "prompt": "以【照片】创作竖幅 3:5 的独立纸刊海报。找出最能说明这个场景的真实主体和它与环境的关系，选择一块原始摄影作为画面中的证据。其余区域用手工纸片、干印墨面和低信息密度的线描重新组织空间；把复杂枝叶、建筑纹理、人群缩减成少量彼此呼应的块面。让轮廓或运动方向越过照片与纸张的边界。只挑一处鲜明的源图关联色担任构图支点，纸边露出真实纤维和不规则撕裂。采用米白或浅褐色纸底，留出有意义的空白。文字仅为一行准确短句，或完全无字。平视扫描、无样机、无阴影堆叠，不做旅行贴纸拼盘。",
+            "prompt": "用纸媒拼贴或印刷插画组织画面，保持参考场景的主要结构，呈现真实纸纤维和裁切边。\n以【照片】创作竖幅 3:5 的独立纸刊海报。找出最能说明这个场景的真实主体和它与环境的关系，选择一块原始摄影作为画面中的证据。其余区域用手工纸片、干印墨面和低信息密度的线描重新组织空间；把复杂枝叶、建筑纹理、人群缩减成少量彼此呼应的块面。让轮廓或运动方向越过照片与纸张的边界。只挑一处鲜明的源图关联色担任构图支点，纸边露出真实纤维和不规则撕裂。采用米白或浅褐色纸底，留出有意义的空白。文字仅为一行准确短句，或完全无字。平视扫描、无样机、无阴影堆叠，不做旅行贴纸拼盘。",
             "cover": "effects/paper-zine-approach-1.webp"
           },
           {
             "id": "2",
             "name": "影像蒸馏",
-            "prompt": "把【照片】视为一个待重新讲述的故事，而不是待处理的图层。选定一个具体的视觉命题，例如近与远、移动与停驻、记忆与消逝；用原创纸上插画表达它。只保留少量能够辨认原场景的方向、形态、物体关系或色彩记忆，舍弃原始摄影像素与原构图。允许一处尺度变形或轮廓断开，让负形承担叙事。用精简的纸片形体、墨迹、少量鲜明色彩和自由排版构成一个安静而有张力的独立艺术页面。竖图 3:5，横图 5:3，遵循原图方向优先。不添加无来源象征或复古装饰。",
+            "prompt": "用纸媒拼贴或印刷插画组织画面，保持参考场景的主要结构，呈现真实纸纤维和裁切边。\n把【照片】视为一个待重新讲述的故事，而不是待处理的图层。选定一个具体的视觉命题，例如近与远、移动与停驻、记忆与消逝；用原创纸上插画表达它。只保留少量能够辨认原场景的方向、形态、物体关系或色彩记忆，舍弃原始摄影像素与原构图。允许一处尺度变形或轮廓断开，让负形承担叙事。用精简的纸片形体、墨迹、少量鲜明色彩和自由排版构成一个安静而有张力的独立艺术页面。竖图 3:5，横图 5:3，遵循原图方向优先。不添加无来源象征或复古装饰。",
             "cover": "effects/paper-zine-approach-2.webp"
+          },
+          {
+            "id": "minimal",
+            "name": "极简纸刊",
+            "prompt": "围绕【主题】创作一张竖版 3:5 的独立小刊封面。让纸白占画面约70%–90%，只在一处建立低面积、高辨识度的视觉事件。使用一种纸张与一处明确的高纯度色彩，不均匀散布装饰。视觉主体以精准的偏心、比例和距离表达命题，必要时加入一行极小的打字机、等宽或书籍衬线文字。画面具有干净、真实的纸面及微量印刷颗粒，不画桌面、手持海报样机、粗重阴影、无关标志或固定的海洋主题。",
+            "cover": "effects/minimal-zine-element-1.webp"
           }
         ]
       },
@@ -65,6 +71,88 @@ const IMAGE_VISUAL_SKILLS = [
         "when": {
           "approach": [
             "2"
+          ]
+        }
+      },
+      {
+        "id": "element",
+        "name": "视觉载体",
+        "choices": [
+          {
+            "id": "1",
+            "name": "摄影裁片",
+            "prompt": "从照片中选一个与主题高度相关的小型裁片作为唯一焦点，不显示完整环境，保留摄影的真实光线。",
+            "cover": "effects/minimal-zine-element-1.webp"
+          },
+          {
+            "id": "2",
+            "name": "剪纸轮廓",
+            "prompt": "用一个粗略裁出的纸片轮廓表达核心概念，保留边缘纤维与纸白，不堆叠贴纸。",
+            "cover": "effects/minimal-zine-element-2.webp"
+          },
+          {
+            "id": "3",
+            "name": "墨块",
+            "prompt": "只使用一块形状明确的浓墨图形，内部不加入渐变和复杂画面，墨边略有干燥痕迹。",
+            "cover": "effects/minimal-zine-element-3.webp"
+          },
+          {
+            "id": "4",
+            "name": "标本",
+            "prompt": "以孤立的真实植物、昆虫、器物或其他指定对象作为标本，去除无关信息，以极小编号作为可选辅助。",
+            "cover": "effects/minimal-zine-element-4.webp"
+          },
+          {
+            "id": "5",
+            "name": "印刷插画",
+            "prompt": "用少量原始线条或实色形状组织一个小型插画，强调印刷而不是屏幕矢量。",
+            "cover": "effects/minimal-zine-element-5.webp"
+          },
+          {
+            "id": "6",
+            "name": "纹理窗口",
+            "prompt": "切出一块小面积且边界明确的窗，内含真实材质或摄影细节，其他区域保持纯净。",
+            "cover": "effects/minimal-zine-element-6.webp"
+          },
+          {
+            "id": "7",
+            "name": "文字作为图形",
+            "prompt": "以一个短词或少量字母作为唯一视觉物件，利用字距、位置和大小建立比例关系，不增加图标。",
+            "cover": "effects/minimal-zine-element-7.webp"
+          }
+        ],
+        "when": {
+          "approach": [
+            "minimal"
+          ]
+        }
+      },
+      {
+        "id": "fidelity",
+        "name": "保留程度",
+        "choices": [
+          {
+            "id": "1",
+            "name": "高保留",
+            "prompt": "保留照片的主体身份、轮廓和原始色彩，仅通过裁切与留白重新排版。",
+            "cover": "effects/minimal-zine-fidelity-1.webp"
+          },
+          {
+            "id": "2",
+            "name": "中保留",
+            "prompt": "保留主要视觉关系，适度抽象形态、颜色和细节，不重新发明主题。",
+            "cover": "effects/minimal-zine-fidelity-2.webp"
+          },
+          {
+            "id": "3",
+            "name": "低保留",
+            "prompt": "仅借用原照片的一个形态或情绪关系，重新设计独立平面构图。",
+            "cover": "effects/minimal-zine-fidelity-3.webp"
+          }
+        ],
+        "when": {
+          "approach": [
+            "minimal"
           ]
         }
       }
@@ -455,13 +543,31 @@ const IMAGE_VISUAL_SKILLS = [
   },
   {
     "id": "photo-abstract",
-    "summary": "从照片提取色彩与轮廓，配成摄影和几何图形的双面板。",
-    "name": "摄影抽象",
-    "title": "Photo Abstract Editorial · 摄影与抽象面板",
+    "summary": "从照片或旅途画面提炼色彩、结构与空间节奏。",
+    "name": "影像抽象",
+    "title": "影像抽象 · 摄影与旅行",
     "atlas": "print",
     "cell": 3,
-    "prompt": "把【照片】与一张原创极简抽象画组成连续的竖向艺术页。上区展示原照片本身；下区使用干净温暖的浅色纸面。不要用插画描摹照片，而是观察原图的几处重要空间关系：物体间距、方向、前后遮挡、色彩面积与重心。选择一种主要抽象语言，将这些关系重排为少量颜色和形体，必要时加入一两种辅助线迹。让人先看见独立抽象构成，再发现它与照片的联系。原照片不能被重绘、扩展或调色。下区只写一行简短原创标题或无字；纸面保留呼吸空间，不加入无关图标和随机装饰。",
+    "prompt": "",
     "steps": [
+      {
+        "id": "origin",
+        "name": "创作方向",
+        "choices": [
+          {
+            "id": "photo",
+            "name": "摄影抽象",
+            "prompt": "把【照片】与一张原创极简抽象画组成连续的竖向艺术页。上区展示原照片本身；下区使用干净温暖的浅色纸面。不要用插画描摹照片，而是观察原图的几处重要空间关系：物体间距、方向、前后遮挡、色彩面积与重心。选择一种主要抽象语言，将这些关系重排为少量颜色和形体，必要时加入一两种辅助线迹。让人先看见独立抽象构成，再发现它与照片的联系。原照片不能被重绘、扩展或调色。下区只写一行简短原创标题或无字；纸面保留呼吸空间，不加入无关图标和随机装饰。",
+            "cover": "effects/photo-abstract-mark-1.webp"
+          },
+          {
+            "id": "travel",
+            "name": "旅行抽象",
+            "prompt": "将【旅行照片】中的空间和感受转化为一张独立抽象艺术页。先选择地平线、最重要的建筑或自然形态、运动方向与光线之间的一种关系，提取少量源图颜色，使用大小不同的色面、细线、透叠形状和留白进行重新组合。抽象画应首先具有自洽的构图，不应只是低多边形滤镜或照片描摹。若需要摄影与艺术并排展示，保留原始照片不变，在独立区域放置抽象画，最后无缝拼接。",
+            "cover": "effects/travel-scene-1.webp"
+          }
+        ]
+      },
       {
         "id": "mark",
         "name": "抽象标记",
@@ -508,7 +614,77 @@ const IMAGE_VISUAL_SKILLS = [
             "prompt": "只保留关键结构轴和少量位置点，适用于低信息场景，不做完整图标系统。",
             "cover": "effects/photo-abstract-mark-7.webp"
           }
-        ]
+        ],
+        "when": {
+          "origin": [
+            "photo"
+          ]
+        }
+      },
+      {
+        "id": "scene",
+        "name": "旅途视角",
+        "choices": [
+          {
+            "id": "1",
+            "name": "孤立形态",
+            "prompt": "把照片中最清楚的物体转为一个几何或有机形状，置于大面积中性背景，以少量源色体现材质。",
+            "cover": "effects/travel-scene-1.webp"
+          },
+          {
+            "id": "2",
+            "name": "建筑剪影",
+            "prompt": "提炼一栋建筑最鲜明的檐口、塔身或轮廓，减为平面结构，用负形表现门窗和空间关系。",
+            "cover": "effects/travel-scene-2.webp"
+          },
+          {
+            "id": "3",
+            "name": "固定结构与瞬间光线",
+            "prompt": "将建筑主体简化为稳定的几何块面，另以一束颜色、半透明斜带或浮动色斑表达短暂的自然光。",
+            "cover": "effects/travel-scene-3.webp"
+          },
+          {
+            "id": "4",
+            "name": "安静交错",
+            "prompt": "用少量相交但不完全对称的线段与色带传达道路、旅人、桥梁及视线的错过。",
+            "cover": "effects/travel-scene-4.webp"
+          },
+          {
+            "id": "5",
+            "name": "花雾薄纱",
+            "prompt": "从花丛、树影或柔光提取数片低边界感有机色形，形成轻薄遮蔽与透叠，不重画全部花瓣。",
+            "cover": "effects/travel-scene-5.webp"
+          },
+          {
+            "id": "6",
+            "name": "交叉流",
+            "prompt": "让两组色带或线形沿不同方向流动，用相遇、穿越和间隔表现水流、人流或道路。",
+            "cover": "effects/travel-scene-6.webp"
+          },
+          {
+            "id": "7",
+            "name": "俯瞰城市",
+            "prompt": "将远景楼群压缩成高低错落的少量几何区块，用近处大片形态与密集远处形成高度差。",
+            "cover": "effects/travel-scene-7.webp"
+          },
+          {
+            "id": "8",
+            "name": "岩石海岸",
+            "prompt": "用几个有重量的不规则深色体块与一片开阔冷色形成陆海对照，保留真实的岸线方向。",
+            "cover": "effects/travel-scene-8.webp"
+          },
+          {
+            "id": "9",
+            "name": "冬日塔影",
+            "prompt": "以一个纤细垂直形体为轴，大面积冷灰或暖白留空，少量低饱和色点表现冬天的光和地面。",
+            "cover": "effects/travel-scene-9.webp"
+          }
+        ],
+        "when": {
+          "origin": [
+            "travel"
+          ]
+        }
       }
     ],
     "source": "https://github.com/ZzzLc0405/photo-abstract-editorial"
@@ -1248,162 +1424,6 @@ const IMAGE_VISUAL_SKILLS = [
       }
     ],
     "source": "https://github.com/traveler0621/reality-restaged"
-  },
-  {
-    "id": "minimal-zine",
-    "summary": "以大面积纸白衬托一个醒目的视觉重心，适合小刊和极简海报。",
-    "name": "极简纸刊",
-    "title": "GC Minimal Zine Poster · 极简纸刊海报",
-    "atlas": "editorial",
-    "cell": 0,
-    "prompt": "围绕【主题】创作一张竖版 3:5 的独立小刊封面。让纸白占画面约70%–90%，只在一处建立低面积、高辨识度的视觉事件。使用一种纸张与一处明确的高纯度色彩，不均匀散布装饰。视觉主体以精准的偏心、比例和距离表达命题，必要时加入一行极小的打字机、等宽或书籍衬线文字。画面具有干净、真实的纸面及微量印刷颗粒，不画桌面、手持海报样机、粗重阴影、无关标志或固定的海洋主题。",
-    "steps": [
-      {
-        "id": "element",
-        "name": "视觉载体",
-        "choices": [
-          {
-            "id": "1",
-            "name": "摄影裁片",
-            "prompt": "从照片中选一个与主题高度相关的小型裁片作为唯一焦点，不显示完整环境，保留摄影的真实光线。",
-            "cover": "effects/minimal-zine-element-1.webp"
-          },
-          {
-            "id": "2",
-            "name": "剪纸轮廓",
-            "prompt": "用一个粗略裁出的纸片轮廓表达核心概念，保留边缘纤维与纸白，不堆叠贴纸。",
-            "cover": "effects/minimal-zine-element-2.webp"
-          },
-          {
-            "id": "3",
-            "name": "墨块",
-            "prompt": "只使用一块形状明确的浓墨图形，内部不加入渐变和复杂画面，墨边略有干燥痕迹。",
-            "cover": "effects/minimal-zine-element-3.webp"
-          },
-          {
-            "id": "4",
-            "name": "标本",
-            "prompt": "以孤立的真实植物、昆虫、器物或其他指定对象作为标本，去除无关信息，以极小编号作为可选辅助。",
-            "cover": "effects/minimal-zine-element-4.webp"
-          },
-          {
-            "id": "5",
-            "name": "印刷插画",
-            "prompt": "用少量原始线条或实色形状组织一个小型插画，强调印刷而不是屏幕矢量。",
-            "cover": "effects/minimal-zine-element-5.webp"
-          },
-          {
-            "id": "6",
-            "name": "纹理窗口",
-            "prompt": "切出一块小面积且边界明确的窗，内含真实材质或摄影细节，其他区域保持纯净。",
-            "cover": "effects/minimal-zine-element-6.webp"
-          },
-          {
-            "id": "7",
-            "name": "文字作为图形",
-            "prompt": "以一个短词或少量字母作为唯一视觉物件，利用字距、位置和大小建立比例关系，不增加图标。",
-            "cover": "effects/minimal-zine-element-7.webp"
-          }
-        ]
-      },
-      {
-        "id": "fidelity",
-        "name": "保留程度",
-        "choices": [
-          {
-            "id": "1",
-            "name": "高保留",
-            "prompt": "保留照片的主体身份、轮廓和原始色彩，仅通过裁切与留白重新排版。",
-            "cover": "effects/minimal-zine-fidelity-1.webp"
-          },
-          {
-            "id": "2",
-            "name": "中保留",
-            "prompt": "保留主要视觉关系，适度抽象形态、颜色和细节，不重新发明主题。",
-            "cover": "effects/minimal-zine-fidelity-2.webp"
-          },
-          {
-            "id": "3",
-            "name": "低保留",
-            "prompt": "仅借用原照片的一个形态或情绪关系，重新设计独立平面构图。",
-            "cover": "effects/minimal-zine-fidelity-3.webp"
-          }
-        ]
-      }
-    ],
-    "source": "https://github.com/LiamGvchi/gc-minimal-zine-poster"
-  },
-  {
-    "id": "travel",
-    "summary": "从旅途照片提取场所、光线和形态，转化为抽象艺术页。",
-    "name": "旅行抽象",
-    "title": "Travel Photo Abstraction · 旅行影像抽象",
-    "atlas": "editorial",
-    "cell": 1,
-    "prompt": "将【旅行照片】中的空间和感受转化为一张独立抽象艺术页。先选择地平线、最重要的建筑或自然形态、运动方向与光线之间的一种关系，提取少量源图颜色，使用大小不同的色面、细线、透叠形状和留白进行重新组合。抽象画应首先具有自洽的构图，不应只是低多边形滤镜或照片描摹。若需要摄影与艺术并排展示，保留原始照片不变，在独立区域放置抽象画，最后无缝拼接。",
-    "steps": [
-      {
-        "id": "scene",
-        "name": "旅途视角",
-        "choices": [
-          {
-            "id": "1",
-            "name": "孤立形态",
-            "prompt": "把照片中最清楚的物体转为一个几何或有机形状，置于大面积中性背景，以少量源色体现材质。",
-            "cover": "effects/travel-scene-1.webp"
-          },
-          {
-            "id": "2",
-            "name": "建筑剪影",
-            "prompt": "提炼一栋建筑最鲜明的檐口、塔身或轮廓，减为平面结构，用负形表现门窗和空间关系。",
-            "cover": "effects/travel-scene-2.webp"
-          },
-          {
-            "id": "3",
-            "name": "固定结构与瞬间光线",
-            "prompt": "将建筑主体简化为稳定的几何块面，另以一束颜色、半透明斜带或浮动色斑表达短暂的自然光。",
-            "cover": "effects/travel-scene-3.webp"
-          },
-          {
-            "id": "4",
-            "name": "安静交错",
-            "prompt": "用少量相交但不完全对称的线段与色带传达道路、旅人、桥梁及视线的错过。",
-            "cover": "effects/travel-scene-4.webp"
-          },
-          {
-            "id": "5",
-            "name": "花雾薄纱",
-            "prompt": "从花丛、树影或柔光提取数片低边界感有机色形，形成轻薄遮蔽与透叠，不重画全部花瓣。",
-            "cover": "effects/travel-scene-5.webp"
-          },
-          {
-            "id": "6",
-            "name": "交叉流",
-            "prompt": "让两组色带或线形沿不同方向流动，用相遇、穿越和间隔表现水流、人流或道路。",
-            "cover": "effects/travel-scene-6.webp"
-          },
-          {
-            "id": "7",
-            "name": "俯瞰城市",
-            "prompt": "将远景楼群压缩成高低错落的少量几何区块，用近处大片形态与密集远处形成高度差。",
-            "cover": "effects/travel-scene-7.webp"
-          },
-          {
-            "id": "8",
-            "name": "岩石海岸",
-            "prompt": "用几个有重量的不规则深色体块与一片开阔冷色形成陆海对照，保留真实的岸线方向。",
-            "cover": "effects/travel-scene-8.webp"
-          },
-          {
-            "id": "9",
-            "name": "冬日塔影",
-            "prompt": "以一个纤细垂直形体为轴，大面积冷灰或暖白留空，少量低饱和色点表现冬天的光和地面。",
-            "cover": "effects/travel-scene-9.webp"
-          }
-        ]
-      }
-    ],
-    "source": "https://github.com/Evianis/travel-photo-abstraction"
   },
   {
     "id": "culture",
@@ -2443,7 +2463,7 @@ const IMAGE_VISUAL_SKILLS = [
           {
             "id": "auto",
             "name": "随风格",
-            "prompt": "按主题决定主色和强调色，后处理将成品限制在自适应色板内，最多 32 色。",
+            "prompt": "按主题决定主色和强调色，保留小面积的亮色和暗部层次，后处理会合并非常接近的色调。",
             "cover": "effects/pixel-adaptive.webp"
           },
           {
@@ -2817,6 +2837,835 @@ const IMAGE_VISUAL_SKILLS = [
             "name": "巨物恐惧",
             "prompt": "让巨大的未知形体延伸出画幅，克制光色、保持水面或荒地平静，用微小标记突显不可测尺寸。",
             "cover": "effects/liminal-fear.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "disaster-documentary",
+    "name": "灾变纪实",
+    "title": "自然灾害与极端天气",
+    "summary": "用纪实视角表现风暴、洪水、火山与灾后世界。",
+    "prompt": "创作虚构的灾害纪实影像，遵循合理的天气、地貌、光线和尺度；不要将画面伪称真实新闻。",
+    "steps": [
+      {
+        "id": "event",
+        "name": "灾害类型",
+        "choices": [
+          {
+            "id": "disaster-storm",
+            "name": "风暴追逐",
+            "prompt": "超级单体风暴、层叠积雨云与远处龙卷，平原道路及车辆提供尺度。",
+            "cover": "effects/new-disaster-storm.webp"
+          },
+          {
+            "id": "disaster-apocalypse",
+            "name": "异常天空",
+            "prompt": "异常低压云幕、压迫的天空与安静城市，遵循真实空气透视。",
+            "cover": "effects/new-disaster-apocalypse.webp"
+          },
+          {
+            "id": "disaster-volcano",
+            "name": "火山灾变",
+            "prompt": "喷发火山、火山灰柱与闪电，暗红熔岩照亮远处地貌。",
+            "cover": "effects/new-disaster-volcano.webp"
+          },
+          {
+            "id": "disaster-tsunami",
+            "name": "海啸巨浪",
+            "prompt": "巨浪逼近海岸城市，水体规模、浪形及海岸视角可信。",
+            "cover": "effects/new-disaster-tsunami.webp"
+          },
+          {
+            "id": "disaster-dust",
+            "name": "沙尘风暴",
+            "prompt": "巨大的沙尘墙逼近公路，天空被尘埃遮蔽，保持自然能见度。",
+            "cover": "effects/new-disaster-dust.webp"
+          },
+          {
+            "id": "disaster-wildfire",
+            "name": "山火烟霾",
+            "prompt": "山林火线与大片烟幕，橙色火光映照疏散道路与树木。",
+            "cover": "effects/new-disaster-wildfire.webp"
+          },
+          {
+            "id": "disaster-winter",
+            "name": "极寒暴雪",
+            "prompt": "被暴风雪和积冰覆盖的城市街道，寒雾和路灯呈现低能见度。",
+            "cover": "effects/new-disaster-winter.webp"
+          },
+          {
+            "id": "disaster-flood",
+            "name": "洪水纪实",
+            "prompt": "暴雨后的洪水淹没街道和建筑，水位、漂浮物及反射真实。",
+            "cover": "effects/new-disaster-flood.webp"
+          },
+          {
+            "id": "disaster-earthquake",
+            "name": "震后纪实",
+            "prompt": "地震后的受损街区、混凝土碎片与搜救现场，采用克制纪实视角。",
+            "cover": "effects/new-disaster-earthquake.webp"
+          },
+          {
+            "id": "disaster-cosmic",
+            "name": "天体灾变",
+            "prompt": "虚构的小行星接近地平线，真实尺度的天空和自然光。",
+            "cover": "effects/new-disaster-cosmic.webp"
+          },
+          {
+            "id": "disaster-ocean",
+            "name": "风暴海洋",
+            "prompt": "风暴中的巨大海浪与渺小船只，水汽和风向连贯。",
+            "cover": "effects/new-disaster-ocean.webp"
+          },
+          {
+            "id": "disaster-quiet",
+            "name": "灾后静寂",
+            "prompt": "灾难后空旷街道与逐渐恢复的自然，安静晨光而非爆炸场面。",
+            "cover": "effects/new-disaster-quiet.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "photography-director",
+    "name": "摄影导演",
+    "title": "摄影导演 · 场景与氛围",
+    "summary": "组合人像、纪实、时尚和镜头氛围，强调真实动作与光线。",
+    "prompt": "依据主体和场景设计摄影视角、动作和自然光，镜头参数服务视觉目标，保持真实材质与自然的细节。",
+    "steps": [
+      {
+        "id": "type",
+        "name": "摄影类型",
+        "choices": [
+          {
+            "id": "phototype-portrait",
+            "name": "自然人像",
+            "prompt": "亲密但不摆拍的人像，自然表情、真实皮肤和环境光。",
+            "cover": "effects/new-phototype-portrait.webp"
+          },
+          {
+            "id": "phototype-editorial",
+            "name": "时尚人像",
+            "prompt": "服装编辑摄影，明确姿态、材质、柔和而有方向的布光。",
+            "cover": "effects/new-phototype-editorial.webp"
+          },
+          {
+            "id": "phototype-street",
+            "name": "街头纪实",
+            "prompt": "街头人物及其环境，在自然发生的瞬间抓拍。",
+            "cover": "effects/new-phototype-street.webp"
+          },
+          {
+            "id": "phototype-couple",
+            "name": "伴侣视角",
+            "prompt": "旅行中的伴侣视角，自然互动和第一人称距离。",
+            "cover": "effects/new-phototype-couple.webp"
+          },
+          {
+            "id": "phototype-summer",
+            "name": "夏日生命感",
+            "prompt": "夏日阳光、鲜活动作、自然肤色与偶然的构图。",
+            "cover": "effects/new-phototype-summer.webp"
+          },
+          {
+            "id": "phototype-cosplay",
+            "name": "角色写真",
+            "prompt": "将参考角色的造型转译为可信的真人摄影，保留服装和身份特征。",
+            "cover": "effects/new-phototype-cosplay.webp"
+          },
+          {
+            "id": "phototype-macro",
+            "name": "微距细节",
+            "prompt": "细致的微距摄影，用真实景深突出材质与细节。",
+            "cover": "effects/new-phototype-macro.webp"
+          },
+          {
+            "id": "phototype-film",
+            "name": "胶片叙事",
+            "prompt": "自然的胶片颗粒、色彩和光影，保留现场感。",
+            "cover": "effects/new-phototype-film.webp"
+          }
+        ]
+      },
+      {
+        "id": "mood",
+        "name": "光色氛围",
+        "choices": [
+          {
+            "id": "photomood-natural",
+            "name": "自然光",
+            "prompt": "以场景真实自然光为主，不添加不合理的棚拍灯光。",
+            "cover": "effects/new-photomood-natural.webp"
+          },
+          {
+            "id": "photomood-blue",
+            "name": "日系蓝调",
+            "prompt": "蓝调时刻、雨雾、安静而克制的日常情绪。",
+            "cover": "effects/new-photomood-blue.webp"
+          },
+          {
+            "id": "photomood-ethereal",
+            "name": "空灵柔光",
+            "prompt": "适度柔焦与高光晕散，保留清晰主体。",
+            "cover": "effects/new-photomood-ethereal.webp"
+          },
+          {
+            "id": "photomood-sodium",
+            "name": "钠灯夜雾",
+            "prompt": "暖色钠灯、夜雾与孤独的城市氛围。",
+            "cover": "effects/new-photomood-sodium.webp"
+          },
+          {
+            "id": "photomood-expired",
+            "name": "过期胶片",
+            "prompt": "轻微褪色、色偏及胶片颗粒，避免过度滤镜。",
+            "cover": "effects/new-photomood-expired.webp"
+          },
+          {
+            "id": "photomood-infrared",
+            "name": "红外胶片",
+            "prompt": "红外摄影的洋红植被与清晰环境层次。",
+            "cover": "effects/new-photomood-infrared.webp"
+          },
+          {
+            "id": "photomood-anamorphic",
+            "name": "宽银幕",
+            "prompt": "宽银幕电影镜头、椭圆焦外与自然横向光晕。",
+            "cover": "effects/new-photomood-anamorphic.webp"
+          },
+          {
+            "id": "photomood-bleach",
+            "name": "银残留",
+            "prompt": "银残留工艺般的低饱和、高反差与保留的肤色。",
+            "cover": "effects/new-photomood-bleach.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "poster-design",
+    "name": "海报设计",
+    "title": "设计师海报 · 视觉风格",
+    "summary": "二十种专业海报方向，按内容组织字级、图形与版面。",
+    "prompt": "围绕用户主题构建有层次的海报。只使用用户提供的文字，保持版式清晰；输出为平面作品。",
+    "source": "https://github.com/howardz27/poster-generator-skill",
+    "steps": [
+      {
+        "id": "style",
+        "name": "海报风格",
+        "choices": [
+          {
+            "id": "swiss-editorial",
+            "name": "瑞士编辑",
+            "prompt": "Create a 瑞士编辑 poster. Use clean neo-grotesk or grotesk sans-serif direction.; Favor strong scale contrast: oversized headline, compact metadata.; Use left alignment, asymmetric placement, and disciplined baseline rhythm.; Avoid decorative fonts and excessive type effects.; Use visible or implied grid columns.; Keep text blocks aligned and intentional.; Use rules, numbers, or small labels sparingly.",
+            "cover": "effects/poster-source-swiss-editorial.webp"
+          },
+          {
+            "id": "neo-brutalist",
+            "name": "新粗野",
+            "prompt": "Create a 新粗野 poster. Use heavy sans-serif, compressed type, monospace accents, or rough system typography.; Let type be oversized, cropped, boxed, repeated, or intentionally awkward.; Keep critical details readable despite the raw treatment.; Use chunky blocks and hard edges.; Embrace tension, overlap, and deliberate imbalance.; Make the headline feel immediate and unavoidable.; Keep source-supplied details in a brutally clear footer. Never turn action copy into a UI label or button.",
+            "cover": "effects/poster-source-neo-brutalist.webp"
+          },
+          {
+            "id": "luxury-minimal",
+            "name": "奢华极简",
+            "prompt": "Create a 奢华极简 poster. Use refined serif, elegant sans-serif, or subtle serif/sans contrast.; Use generous tracking and careful line spacing.; Keep headline short, calm, and spacious.; Metadata should feel like a luxury label, not a flyer block.; Use large negative space.; Place subject with confidence; do not over-explain.; Make every element feel intentional and expensive.",
+            "cover": "effects/poster-source-luxury-minimal.webp"
+          },
+          {
+            "id": "constructivist-impact",
+            "name": "构成主义",
+            "prompt": "Create a 构成主义 poster. Use bold condensed sans-serif or slab-like display type.; Set type at strong angles or in assertive blocks.; Use uppercase sparingly for impact.; Keep details in stable horizontal areas.; Use diagonals to create momentum.; Build contrast between massive shapes and precise text.; Use geometric framing and directional emphasis.",
+            "cover": "effects/poster-source-constructivist-impact.webp"
+          },
+          {
+            "id": "bauhaus-modular",
+            "name": "包豪斯",
+            "prompt": "Create a 包豪斯 poster. Use geometric sans-serif direction.; Favor clean hierarchy, numbers, labels, and modular text placement.; Keep type functional and balanced with shapes.; Build with clear modules and geometric relationships.; Use repetition, alignment, and proportional spacing.; Make ornament functional.; Let shapes carry rhythm and direction.",
+            "cover": "effects/poster-source-bauhaus-modular.webp"
+          },
+          {
+            "id": "pop-commercial",
+            "name": "波普商业",
+            "prompt": "Create a 波普商业 poster. Use bold friendly display sans-serif or chunky headline type.; Make offer/product names highly readable.; Use badges, bursts, labels, or repeated words only with discipline.; Put the product or offer in the first read.; Use clear source-supplied price and offer placement. If action copy is supplied, render it as plain promotional typography without button styling.; Keep energy high but hierarchy simple.; Use repetition to amplify, not clutter.",
+            "cover": "effects/poster-source-pop-commercial.webp"
+          },
+          {
+            "id": "cinematic-key-art",
+            "name": "电影主视觉",
+            "prompt": "Create a 电影主视觉 poster. Use cinematic title typography with strong spacing and controlled effects.; Keep credits/details small but legible in a footer or lower lockup.; Avoid excessive font variety.; Establish one dramatic focal subject.; Place title lockup in a classic poster zone.; Use atmospheric negative space for text.; Make lighting guide the eye.",
+            "cover": "effects/poster-source-cinematic-key-art.webp"
+          },
+          {
+            "id": "data-editorial",
+            "name": "数据编辑",
+            "prompt": "Create a 数据编辑 poster. Use crisp sans-serif hierarchy with numeric emphasis.; Make key numbers large and editorial.; Use labels and captions sparingly.; Keep chart text readable and minimal.; Start with a strong headline insight.; Use data visuals as supporting evidence, not decoration.; Keep chart forms simple and legible.",
+            "cover": "effects/poster-source-data-editorial.webp"
+          },
+          {
+            "id": "organic-craft",
+            "name": "有机手作",
+            "prompt": "Create a 有机手作 poster. Use friendly serif, soft sans-serif, or carefully controlled hand-lettered direction.; Keep handmade type readable and not overly whimsical.; Use small labels like tags, stamps, or notes.; Use slight irregularity while preserving alignment.; Let materials and texture create warmth.; Keep focal point simple and friendly.",
+            "cover": "effects/poster-source-organic-craft.webp"
+          },
+          {
+            "id": "futurist-gradient",
+            "name": "未来渐变",
+            "prompt": "Create a 未来渐变 poster. Use modern geometric or neo-grotesk sans-serif direction.; Keep type crisp, minimal, and high-contrast.; Avoid overly sci-fi fonts; let composition feel advanced rather than gimmicky.; Use one luminous focal field or abstract object.; Keep text in calm high-contrast zones.; Use glow as accent, not decoration everywhere.; Preserve a premium sense of space and depth.",
+            "cover": "effects/poster-source-futurist-gradient.webp"
+          },
+          {
+            "id": "editorial-collage",
+            "name": "编辑拼贴",
+            "prompt": "Create a 编辑拼贴 poster. Use bold editorial serif/sans contrast or confident magazine display type.; Combine large headline with smaller caption-like labels.; Allow controlled overlap between type and image fragments.; Keep required details in a clean label or footer.; Use one dominant cutout or headline as anchor.; Let layers create depth while preserving reading zones.; Balance dense collage with open negative space.",
+            "cover": "effects/poster-source-editorial-collage.webp"
+          },
+          {
+            "id": "japanese-ma",
+            "name": "日式留白",
+            "prompt": "Create a 日式留白 poster. Use elegant Mincho-style serif, restrained sans-serif, or vertical text direction where appropriate.; Keep copy sparse and calm.; Use small metadata with precise placement.; Avoid decorative faux-Asian type.; Use emptiness as the main design element.; Place focal subject off-center.; Use asymmetry and quiet scale contrast.",
+            "cover": "effects/poster-source-japanese-ma.webp"
+          },
+          {
+            "id": "monochrome-typographic",
+            "name": "单色字体",
+            "prompt": "Create a 单色字体 poster. Use large typographic scale, weight contrast, tracking, and line breaks.; Combine sans-serif weights or serif/sans contrast with discipline.; Treat text as image.; Keep small text minimal and sharply aligned.; Build strong hierarchy through scale alone.; Use tension between dense type and empty space.; Crop type only when meaning remains clear.",
+            "cover": "effects/poster-source-monochrome-typographic.webp"
+          },
+          {
+            "id": "art-deco-luxe",
+            "name": "装饰艺术",
+            "prompt": "Create a 装饰艺术 poster. Use elegant geometric display type inspired by Art Deco proportions.; Pair title with refined small caps or clean sans-serif metadata.; Keep lettering sharp and symmetrical.; Favor symmetry, vertical central axis, and ornamental framing.; Use gold/metal accents sparingly and precisely.; Keep poster elegant, not overloaded.; Details should sit in a formal lockup.",
+            "cover": "effects/poster-source-art-deco-luxe.webp"
+          },
+          {
+            "id": "risograph-zine",
+            "name": "孔版小志",
+            "prompt": "Create a 孔版小志 poster. Use friendly bold sans-serif, hand-rendered display type, or typewriter/mono accents.; Keep copy short and punchy.; Allow slight misregistration or handmade unevenness.; Use 2-3 ink colors maximum.; Embrace print imperfection but keep hierarchy readable.; Use playful blocks and repeated motifs.; Make it feel locally printed and tactile.",
+            "cover": "effects/poster-source-risograph-zine.webp"
+          },
+          {
+            "id": "glassmorphism-ui",
+            "name": "玻璃拟态",
+            "prompt": "Create a 玻璃拟态 poster. Use crisp modern sans-serif typography.; Place text inside translucent panels with strong contrast.; Keep labels minimal. Use glass as a compositional material, not as fake interactive UI.; Use one hero panel and a few supporting cards.; Keep transparency effects legible.; Maintain generous padding and rounded geometry.; Use depth to guide attention, not decorate everything.",
+            "cover": "effects/poster-source-glassmorphism-ui.webp"
+          },
+          {
+            "id": "surreal-3d-editorial",
+            "name": "超现实3D",
+            "prompt": "Create a 超现实3D poster. Use clean editorial sans-serif or refined serif paired with strong object composition.; Keep type secondary to the surreal visual unless the headline is the concept.; Place text in calm negative space.; Use one clear surreal idea.; Make the impossible object feel physically believable.; Preserve strong negative space for typography.; Use lighting and shadow to create premium realism.",
+            "cover": "effects/poster-source-surreal-3d-editorial.webp"
+          },
+          {
+            "id": "retro-futurism",
+            "name": "复古未来",
+            "prompt": "Create a 复古未来 poster. Use rounded geometric type, vintage sci-fi display, or clean sans-serif with retro spacing.; Keep typography bold and readable.; Use small metadata like a vintage label or mission tag.; Combine vintage motifs with modern spacing.; Use one strong retro-future symbol.; Keep the poster optimistic, cinematic, and clean.; Avoid pure nostalgia by preserving contemporary hierarchy.",
+            "cover": "effects/poster-source-retro-futurism.webp"
+          },
+          {
+            "id": "botanical-premium",
+            "name": "植物高端",
+            "prompt": "Create a 植物高端 poster. Use elegant serif or refined sans-serif with generous spacing.; Keep text quiet and polished.; Pair product/event name with botanical Latin-style label only if relevant.; Use botanical forms as elegant framing or central subject.; Preserve airy negative space.; Keep palette muted and expensive.; Avoid rustic clutter; aim for boutique editorial.",
+            "cover": "effects/poster-source-botanical-premium.webp"
+          },
+          {
+            "id": "hyperreal-product",
+            "name": "超写实产品",
+            "prompt": "Create a 超写实产品 poster. Use clean commercial sans-serif typography.; Keep the product name and supplied benefits direct. Include action copy only when explicitly provided in the source.; Use callouts sparingly and align them with product geometry.; Product is the main hero and must look accurate and desirable.; Use benefit callouts only where they support conversion.; Keep background premium and uncluttered.; When action copy is supplied, integrate it as a plain typographic footer or caption without button styling.",
+            "cover": "effects/poster-source-hyperreal-product.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "brand-visual",
+    "name": "品牌视觉",
+    "title": "品牌与中文视觉",
+    "summary": "从标志、包装到社媒物料，建立统一的品牌视觉语言。",
+    "prompt": "根据主题建立统一的品牌概念、色彩和版式，仅使用用户提供的名称与文案。",
+    "steps": [
+      {
+        "id": "deliverable",
+        "name": "设计内容",
+        "choices": [
+          {
+            "id": "brand-identity",
+            "name": "品牌识别",
+            "prompt": "在同一画面中呈现品牌标志、字体、色彩与视觉应用，保持系统一致。",
+            "cover": "effects/new-brand-identity.webp"
+          },
+          {
+            "id": "brand-logo",
+            "name": "标志设计",
+            "prompt": "围绕品牌核心设计简洁易识别的原创标志，避免多余装饰。",
+            "cover": "effects/new-brand-logo.webp"
+          },
+          {
+            "id": "brand-packaging",
+            "name": "包装系统",
+            "prompt": "统一品牌色彩、字体与材质的产品包装视觉。",
+            "cover": "effects/new-brand-packaging.webp"
+          },
+          {
+            "id": "brand-social",
+            "name": "社媒物料",
+            "prompt": "为品牌制作一致的社交媒体宣传视觉。",
+            "cover": "effects/new-brand-social.webp"
+          },
+          {
+            "id": "brand-icon",
+            "name": "图标系统",
+            "prompt": "设计几何一致、视觉统一的原创图标系统。",
+            "cover": "effects/new-brand-icon.webp"
+          },
+          {
+            "id": "brand-chinese",
+            "name": "中文视觉",
+            "prompt": "用中文文字结构和文化意象组织当代海报。",
+            "cover": "effects/new-brand-chinese.webp"
+          },
+          {
+            "id": "brand-blueprint",
+            "name": "轴测信息",
+            "prompt": "以轴测网格、模块和清晰说明表现结构信息。",
+            "cover": "effects/new-brand-blueprint.webp"
+          },
+          {
+            "id": "brand-diorama",
+            "name": "微缩叙事",
+            "prompt": "用精细微缩场景和材质表达品牌故事。",
+            "cover": "effects/new-brand-diorama.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ecommerce-studio",
+    "name": "电商创作",
+    "title": "电商创作 · 商品与广告",
+    "summary": "商品主图、广告、详情说明与基于参考图的编辑。",
+    "prompt": "尽量保留参考商品的形状、材质、颜色和标识；仅使用用户提供的商品事实与文字。套图保持用户给出的视觉体系。",
+    "source": "https://github.com/buluslan/gpt-image2-ecommerce",
+    "steps": [
+      {
+        "id": "kind",
+        "name": "创作方向",
+        "choices": [
+          {
+            "id": "product",
+            "name": "商品拍摄",
+            "prompt": "",
+            "cover": "effects/new-ecom-group-product.webp"
+          },
+          {
+            "id": "campaign",
+            "name": "营销广告",
+            "prompt": "",
+            "cover": "effects/new-ecom-group-campaign.webp"
+          },
+          {
+            "id": "explain",
+            "name": "说明展示",
+            "prompt": "",
+            "cover": "effects/new-ecom-group-explain.webp"
+          },
+          {
+            "id": "edit",
+            "name": "商品编辑",
+            "prompt": "",
+            "cover": "effects/new-ecom-group-edit.webp"
+          }
+        ]
+      },
+      {
+        "id": "scenario-product",
+        "name": "选择场景",
+        "when": {
+          "kind": [
+            "product"
+          ]
+        },
+        "choices": [
+          {
+            "id": "ecom-hero-image",
+            "name": "白底",
+            "prompt": "制作白底/纯色底产品主图。视觉方向：type: product photography; background: clean white background; lighting: soft diffused studio lighting, even illumination; composition: centered, front view。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-hero-image.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-lifestyle-scene",
+            "name": "场景化生活图",
+            "prompt": "制作场景化生活图。视觉方向：type: lifestyle product photography; setting: 用户提供的信息; lighting: natural 用户提供的信息 light; composition: 用户提供的信息; mood: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-lifestyle-scene.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-flat-lay",
+            "name": "平铺图",
+            "prompt": "制作平铺图。视觉方向：type: flat lay photography, top-down view; props: 用户提供的信息; background: 用户提供的信息; color_palette: 用户提供的信息; lighting: soft natural window light from top-left at 45 degrees。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-flat-lay.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-detail-macro",
+            "name": "细节微距图",
+            "prompt": "制作细节微距图。视觉方向：type: macro product photography; detail: visible 用户提供的信息; lighting: 用户提供的信息; camera: shot with 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-detail-macro.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-multi-product",
+            "name": "多产品套装",
+            "prompt": "制作多产品套装/组合展示。视觉方向：type: multi-product bundle photography; arrangement: organized composition, all products clearly visible; background: 用户提供的信息; decorative: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-multi-product.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-packaging",
+            "name": "包装设计展示",
+            "prompt": "制作包装设计展示。视觉方向：type: packaging design visualization; display: 用户提供的信息; surface: premium marble surface; decorative: scattered luxury elements; lighting: soft directional with metallic reflections。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-packaging.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-packaging-unbox",
+            "name": "包装拆箱流程图",
+            "prompt": "制作包装拆箱流程图（开箱步骤/层次展示）。视觉方向：type: unboxing sequence / packaging layer reveal; sequence: 用户提供的信息; presentation: step-by-step reveal OR exploded layer view; surface: premium neutral surface。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-packaging-unbox.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-gift-set",
+            "name": "节日礼盒场景图",
+            "prompt": "制作节日礼盒场景图（节庆送礼套装）。视觉方向：type: festive gift set scene photography; occasion: 用户提供的信息; arrangement: gift box presentation with ribbon, card, festive props; mood: warm celebratory gifting atmosphere。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-gift-set.webp",
+            "edit": false
+          }
+        ]
+      },
+      {
+        "id": "scenario-campaign",
+        "name": "选择场景",
+        "when": {
+          "kind": [
+            "campaign"
+          ]
+        },
+        "choices": [
+          {
+            "id": "ecom-poster-banner",
+            "name": "促销海报",
+            "prompt": "制作促销海报/Banner。视觉方向：type: promotional poster design; background: 用户提供的信息; headline: 用户提供的信息; subtitle: 用户提供的信息; price: 用户提供的信息; cta: 用户提供的信息; style: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-poster-banner.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-social-media",
+            "name": "社交媒体素材",
+            "prompt": "制作社交媒体素材。视觉方向：type: social media content; platform: 用户提供的信息; composition: phone camera perspective, slightly off-center; lighting: natural indoor lighting; overlay: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-social-media.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-ugc-style",
+            "name": "UGC风格",
+            "prompt": "制作UGC风格/买家秀。视觉方向：type: authentic UGC snapshot; style: smartphone front camera selfie, casual snapshot, NOT professional photography; environment: real lived-in space, slightly messy, NOT styled; lighting: indoor lighting with warm yellow cast, uneven; imperfection: visible noise/grain, imperfect framing, off-center, slightly tilted。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-ugc-style.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-model-showcase",
+            "name": "模特展示图",
+            "prompt": "制作模特展示图。视觉方向：type: editorial beauty/fashion photography; camera: shot with 用户提供的信息; lighting: natural window light creating realistic highlights; skin_detail: visible pores, natural skin texture, NOT retouched; expression: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-model-showcase.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-creative-concept",
+            "name": "创意概念广告图",
+            "prompt": "制作创意概念广告图。视觉方向：type: creative advertising photography; concept: 用户提供的信息; effects: 用户提供的信息; color_palette: 用户提供的信息; art_direction: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-creative-concept.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-luxury-atmospherics",
+            "name": "奢华氛围渲染",
+            "prompt": "制作奢华氛围渲染。视觉方向：type: luxury product photography with atmospheric effects; surface: polished dark reflective surface; atmosphere: wisps of smoke, floating petals, light particles; lighting: dramatic rim light + cool ambient fill; background: infinite dark void with subtle gradient。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-luxury-atmospherics.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-magazine-editorial",
+            "name": "杂志大片",
+            "prompt": "制作杂志大片/封面。视觉方向：type: fashion/beauty magazine cover editorial; model: person holding or wearing product in editorial pose; makeup_hair: polished editorial beauty look; background: studio backdrop in warm/tonal color; lighting: beauty dish + rim light, editorial setup; layout: magazine masthead area at top, barcode space at bottom。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-magazine-editorial.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-seasonal-campaign",
+            "name": "季节主题网格",
+            "prompt": "制作季节主题网格。视觉方向：type: seasonal product campaign grid; layout: 2x2 grid, one product in four seasonal settings; spring: pastel tones, blossoms, morning dew, soft light; summer: bright warm tones, tropical elements, golden light; autumn: warm amber, dried leaves, cinnamon, window light; winter: cool blues, pine branches, frost, moonlight。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-seasonal-campaign.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-sports-campaign",
+            "name": "运动",
+            "prompt": "制作运动/健身广告。视觉方向：type: sports/fitness advertising campaign photography; athlete: athletic model in dynamic pose with product; props: sports equipment as visual anchor, exaggerated scale; background: minimal dark studio with reflective floor; typography: bold condensed headline + subtitle。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-sports-campaign.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-storefront",
+            "name": "店铺门面",
+            "prompt": "制作店铺门面/空间摄影。视觉方向：type: retail/storefront architectural photography; exterior: clean facade with signage and window display; interior: curated display shelving, consultation area, ambient lighting; lighting: golden hour exterior or warm ambient interior。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-storefront.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-device-mockup",
+            "name": "设备界面模型",
+            "prompt": "制作设备界面模型。视觉方向：type: product device mockup photography; device: laptop or smartphone on desk; screen_content: modern clean app/dashboard interface; desk_accessories: coffee cup, plant, notebook, natural work environment; lighting: natural window light with warm fill。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-device-mockup.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-livestream",
+            "name": "电商直播间场景",
+            "prompt": "制作电商直播间场景。视觉方向：type: e-commerce livestream screenshot; product_action: 用户提供的信息; background: real home-style livestream setup; ui_overlay: live commerce UI elements; lighting: ring light from front, warm indoor overhead mixing in。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-livestream.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-website-home",
+            "name": "电商首页",
+            "prompt": "围绕用户的品牌和商品设计一张完整的电商网站首页视觉稿，包含清晰的导航、主视觉、商品推荐与购买入口，统一版式、色彩和产品图片。只使用用户提供的品牌和文案；这是一张视觉设计图。",
+            "cover": "effects/new-ecom-website-home.webp"
+          }
+        ]
+      },
+      {
+        "id": "scenario-explain",
+        "name": "选择场景",
+        "when": {
+          "kind": [
+            "explain"
+          ]
+        },
+        "choices": [
+          {
+            "id": "ecom-before-after",
+            "name": "使用前后对比图",
+            "prompt": "制作使用前后对比图。视觉方向：type: before/after comparison visualization; before_state: 用户提供的信息; after_state: 用户提供的信息; metrics: 用户提供的信息; divider: elegant center divider。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-before-after.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-infographic",
+            "name": "信息图",
+            "prompt": "制作信息图/A+Content。视觉方向：type: e-commerce product infographic; features: 用户提供的信息; layout: structured sections with clear hierarchy; data_vis: 用户提供的信息; color_scheme: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-infographic.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-size-spec",
+            "name": "尺寸规格+使用步骤图",
+            "prompt": "制作尺寸规格+使用步骤图。视觉方向：type: product specification and usage guide infographic; dimensions: 用户提供的信息; steps: 用户提供的信息; extras: 用户提供的信息; style: clean professional layout。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-size-spec.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-comparison-chart",
+            "name": "竞品对比图",
+            "prompt": "制作竞品对比图（横向 vs 对比）。视觉方向：type: side-by-side competitor comparison graphic; layout: split comparison with our brand highlighted; criteria: 用户提供的信息; visual_cue: checkmark vs cross / filled vs empty / glowing vs muted。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-comparison-chart.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-a-plus-modules",
+            "name": "亚马逊 A+ 模块图",
+            "prompt": "制作亚马逊 A+ 模块图（精确尺寸）。视觉方向：type: Amazon A+ Content module graphic (precise platform dimensions); module_size: 用户提供的信息; layout: modular brand story with header, feature blocks, comparison, lifestyle; brand_system: 用户提供的信息 palette, 用户提供的信息 typography。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-a-plus-modules.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-multi-angle-grid",
+            "name": "产品多角度网格",
+            "prompt": "制作产品多角度网格。视觉方向：type: product photography grid layout; grid: 2x2 or 3x3 equal squares; variation: different angles or colorways; background: clean white in each cell; separators: thin white borders between cells。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-multi-angle-grid.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-exploded-view",
+            "name": "技术拆解",
+            "prompt": "制作技术拆解/爆炸图。视觉方向：type: technical product exploded view; components: 用户提供的信息; arrangement: vertical stack with increasing spacing; background: clean light gray or white; labels: thin leader lines to callout labels with name and key spec。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-exploded-view.webp",
+            "edit": false
+          },
+          {
+            "id": "ecom-brand-story",
+            "name": "品牌故事图",
+            "prompt": "制作品牌故事图（创始人/工艺/传承叙事）。视觉方向：type: brand story / heritage narrative graphic; narrative_angle: 用户提供的信息; visual_elements: 用户提供的信息; mood: editorial documentary tone, authentic human touch。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-brand-story.webp",
+            "edit": false
+          }
+        ]
+      },
+      {
+        "id": "scenario-edit",
+        "name": "选择场景",
+        "when": {
+          "kind": [
+            "edit"
+          ]
+        },
+        "choices": [
+          {
+            "id": "ecom-try-on-virtual",
+            "name": "虚拟试穿",
+            "prompt": "制作虚拟试穿/产品融入场景。视觉方向：type: product integration / virtual try-on; setting: 用户提供的信息; atmosphere: 用户提供的信息; integration: product prominently displayed, naturally belonging in scene。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-try-on-virtual.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-ghost-mannequin",
+            "name": "隐形模特",
+            "prompt": "制作隐形模特。视觉方向：type: ghost mannequin product photography; form: invisible mannequin creating natural 3D body shape; details: natural shoulder slope, bust/chest contour, waist curve visible; background: clean white or soft gray gradient; lighting: three-point studio setup, gentle dimension。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-ghost-mannequin.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-edit-bg-swap",
+            "name": "换背景",
+            "prompt": "制作换背景（保产品换场景）。视觉方向：type: edit the supplied real product photograph; replace only the surrounding scene; preserve: Keep the product itself unchanged: preserve its exact shape, proportions, packaging, cap, logo, label text, material and visible details; integration: match the new background lighting and contact shadows naturally; constraints_edit: do not redesign, relabel, duplicate, or obscure the product。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-edit-bg-swap.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-edit-recolor",
+            "name": "换色",
+            "prompt": "制作换色（产品多色变体）。视觉方向：type: product recolor variant (preserve form, change only color/finish); preservation: identical form factor, silhouette, proportions, logo, label, material texture pattern as reference; color_application: 用户提供的信息 applied with realistic material response (matte/metallic/glossy as original)。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-edit-recolor.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-edit-seasonal",
+            "name": "换季",
+            "prompt": "制作换季（同产品不同季节氛围）。视觉方向：type: seasonal atmosphere swap (preserve product, change season/holiday mood); seasonal_setting: 用户提供的信息 setting with thematic props; lighting: season-matched color temperature and lighting。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-edit-seasonal.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-edit-localization",
+            "name": "本地化",
+            "prompt": "制作本地化（同产品不同市场视觉调整）。视觉方向：type: market localization edit (preserve product, adapt aesthetic/text/model for target region); region: 用户提供的信息; adaptation: 用户提供的信息; text_overlay: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-edit-localization.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-edit-mask",
+            "name": "蒙版",
+            "prompt": "制作蒙版/局部编辑（保区域改区域）。视觉方向：type: masked regional edit (preserve specified region, modify target region); preserve_region: 用户提供的信息; edit_region: 用户提供的信息; edit_instruction: 用户提供的信息。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-edit-mask.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-bulk-product-swap",
+            "name": "爆款图换品",
+            "prompt": "制作爆款图换品（保版式批量替换产品）。视觉方向：type: bulk product replacement across a reference image set, preserving everything except the product itself; preserve: the new product's shape, proportions, 用户提供的信息 packaging, logo, and label text come ONLY from image 1; scale it naturally to fit each scene's perspective and contact shadows。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-bulk-product-swap.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-bulk-translate",
+            "name": "保版式批量翻译",
+            "prompt": "制作保版式批量翻译（多市场图集一键换语言）。视觉方向：type: layout-preserving text translation across an image set; integration: translated text must fit naturally in the original text areas — adjust tracking/leading minimally if needed, never reflow or resize design elements。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-bulk-translate.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-transparent-cutout",
+            "name": "透明抠图",
+            "prompt": "制作透明抠图（PNG/WebP 透明底产品提取）。视觉方向：type: product extraction onto fully transparent background (official GPT-Image-2.5 cutout recipe, verbatim); output: centered product, crisp silhouette, no halos/fringing; preserve: product geometry and label legibility exactly; constraints: Add only light polishing. Do not add a solid backdrop, checkerboard, scenery, or shadow. Do not restyle the product; remove the background and preserve clean alpha transparency.。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-transparent-cutout.webp",
+            "edit": true
+          },
+          {
+            "id": "ecom-motion-gif",
+            "name": "产品动图",
+            "prompt": "制作产品动图（多格帧图合成 GIF/WebP 动效）。视觉方向：type: 16-frame contact sheet for stop-motion style product animation, arranged as a 4x4 grid, frames read left-to-right top-to-bottom; motion: camera orbits the product 用户提供的信息 by 60 degrees total across the sequence (start 30 degrees left, end 30 degrees right), product stays centered and stationary, background elements slide horizontally to convey rotation; grid: equal square cells, consistent margins, consistent lighting from frame 1 to frame 16, no frame borders or numbering。根据用户提供的商品、文案和素材完成单张画面；不得虚构商品规格。",
+            "cover": "effects/new-ecom-motion-gif.webp",
+            "edit": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "commercial-photo",
+    "name": "商业摄影",
+    "title": "商业摄影 · 商品与材质",
+    "summary": "面向商品的静物布光、材质和创意广告。",
+    "prompt": "以用户提供的商品信息为准，保留商品外观并为创作方向设计合理的布光与场景。",
+    "steps": [
+      {
+        "id": "direction",
+        "name": "摄影方向",
+        "choices": [
+          {
+            "id": "commercial-architecture",
+            "name": "建筑静物",
+            "prompt": "几何建筑台座与克制的影棚产品静物。",
+            "cover": "effects/new-commercial-architecture.webp"
+          },
+          {
+            "id": "commercial-dark",
+            "name": "暗调奢华",
+            "prompt": "深色背景、轮廓光与精致材质的高端商品摄影。",
+            "cover": "effects/new-commercial-dark.webp"
+          },
+          {
+            "id": "commercial-splash",
+            "name": "高速水花",
+            "prompt": "高速凝固的水花和流体环绕商品，物理关系可信。",
+            "cover": "effects/new-commercial-splash.webp"
+          },
+          {
+            "id": "commercial-texture",
+            "name": "材质微距",
+            "prompt": "微距表现材料表面、光泽与触感。",
+            "cover": "effects/new-commercial-texture.webp"
+          },
+          {
+            "id": "commercial-exploded",
+            "name": "结构拆解",
+            "prompt": "有序展示产品真实组成和结构关系，不虚构功能。",
+            "cover": "effects/new-commercial-exploded.webp"
+          },
+          {
+            "id": "commercial-surreal",
+            "name": "巨物广告",
+            "prompt": "通过商品与环境的比例对比创造超现实广告。",
+            "cover": "effects/new-commercial-surreal.webp"
+          },
+          {
+            "id": "commercial-japan",
+            "name": "日式极简",
+            "prompt": "自然材质、留白与柔和日光的日式商业摄影。",
+            "cover": "effects/new-commercial-japan.webp"
+          },
+          {
+            "id": "commercial-acid",
+            "name": "酸性商业",
+            "prompt": "大胆色彩、动势排版与潮流商业图形。",
+            "cover": "effects/new-commercial-acid.webp"
           }
         ]
       }

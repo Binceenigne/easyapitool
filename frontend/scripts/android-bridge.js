@@ -496,6 +496,10 @@
                 height: Number(item.height) || 0,
                 actualSize: item.actualSize || '',
                 pixelGrid: item.pixelGrid === true,
+                pixelNative: item.pixelNative ? {
+                    width: item.pixelNative.width, height: item.pixelNative.height, format: item.pixelNative.format,
+                    sizeBytes: item.pixelNative.sizeBytes
+                } : undefined,
                 format: item.format || ''
             }))
         };
@@ -523,6 +527,8 @@
                 const path = asset?.path || '';
                 const previewPath = asset?.previewPath || path;
                 const previewUri = localImageUrl(previewPath);
+                const pixelNative = item.pixelNative && asset?.pixelNativePath
+                    ? pixelVariant(item.pixelNative, asset.pixelNativePath) : undefined;
                 return {
                     ...item,
                     path,
@@ -531,6 +537,7 @@
                     previewUri,
                     result: item.ok && path ? {
                         ...item,
+                        pixelNative,
                         path,
                         uri: localImageUrl(path),
                         previewUri,
@@ -541,7 +548,21 @@
         }));
     }
 
-    function finalizePixelAsset(asset, options, format, signal) {
+    function pixelVariant(asset, path) {
+        const uri = localImageUrl(path);
+        return { ...asset, path, uri, previewPath: path, previewUri: uri, fullUri: uri, pixelGrid: true,
+            actualSize: asset.width + 'x' + asset.height };
+    }
+
+    function pixelGridLongestEdge(options) {
+        const selected = ['sd', 'hd', 'uhd'].indexOf(options.resolution);
+        if (selected >= 0) return [1536, 2560, 3840][selected];
+        const dimensions = /^(\d{1,4})x(\d{1,4})$/.exec(options.size || '');
+        const edge = dimensions ? Math.max(Number(dimensions[1]), Number(dimensions[2])) : 0;
+        return edge > 2560 ? 3840 : edge > 1536 ? 2560 : 1536;
+    }
+
+    function finalizePixelAsset(asset, options, format, longestEdge, signal) {
         const job = pixelGridQueue.then(async () => {
             const style = ['auto', 'close', 'flat', 'perspective', 'rpg'].indexOf(options.style);
             const palette = ['auto', 'lcd', 'ega', 'mono', 'true-color'].indexOf(options.palette);
@@ -550,23 +571,30 @@
             const response = await fetch(localImageUrl(asset.path), { signal });
             if (!response.ok) throw new Error('无法读取待恢复的像素画源图');
             const bytes = await response.arrayBuffer();
-            const worker = new Worker('vendor/pixel-grid/worker.js?v=1');
+            const worker = new Worker('vendor/pixel-grid/worker.js?v=4');
             let recovered;
             try {
                 recovered = await new Promise((resolve, reject) => {
-                    worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.bytes);
+                    worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data);
                     worker.onerror = () => reject(new Error('无法启动像素网格恢复组件'));
-                    worker.postMessage({ bytes, style, palette }, [bytes]);
+                    worker.postMessage({ bytes, style, palette, longestEdge, sourceWidth: Number(asset.width),
+                        sourceHeight: Number(asset.height) }, [bytes]);
                 });
             } finally {
                 worker.terminate();
             }
             signal?.throwIfAborted();
-            const type = format === 'gif' ? 'image/gif' : 'image/png';
-            const dataUrl = await readImageAsDataUrl(new Blob([recovered], { type }));
-            const saved = await pluginCall('savePixelGrid', { resourceId: asset.resourceId, dataUrl, format });
+            if (recovered.gif !== (format === 'gif')) throw new Error('像素网格恢复返回的图片格式无效');
+            const type = recovered.gif ? 'image/gif' : 'image/png';
+            const dataUrl = await readImageAsDataUrl(new Blob([recovered.bytes], { type }));
+            const nativeDataUrl = recovered.native
+                ? await readImageAsDataUrl(new Blob([recovered.native], { type })) : '';
+            const saved = await pluginCall('savePixelGrid', {
+                resourceId: asset.resourceId, setId: asset.setId, dataUrl, nativeDataUrl, format
+            });
             const uri = localImageUrl(saved.path);
-            return { ...asset, ...saved, pixelGrid: true, actualSize: saved.width + 'x' + saved.height,
+            const pixelNative = saved.pixelNative ? pixelVariant(saved.pixelNative, saved.pixelNative.path) : undefined;
+            return { ...asset, ...saved, pixelNative, pixelGrid: recovered.matched, actualSize: saved.width + 'x' + saved.height,
                 format, uri, previewUri: uri, fullUri: uri, previewPath: saved.path };
         });
         pixelGridQueue = job.catch(() => {});
@@ -597,7 +625,8 @@
             result.uri = localImageUrl(local.path);
             if (context.pixelArt && result.ok === true && Number.isInteger(result.itemIndex)) {
                 if (!context.pixelResults.has(result.resourceId)) {
-                    context.pixelResults.set(result.resourceId, finalizePixelAsset(result, context.pixelArt, context.outputFormat)
+                    context.pixelResults.set(result.resourceId, finalizePixelAsset({ ...result, setId: context.setId }, context.pixelArt,
+                        context.outputFormat, context.pixelLongestEdge)
                         .catch(error => ({ ok: false, status: 'failed', itemIndex: result.itemIndex,
                             error: error.message || String(error) })));
                 }
@@ -650,6 +679,7 @@
             setId: pending?.setId || event.setId || event.requestId,
             pixelArt: pending?.pixelArt,
             pixelResults: pending?.pixelResults,
+            pixelLongestEdge: pending?.pixelLongestEdge,
             outputFormat: pending?.outputFormat
         };
         const terminal = event.type === 'task_result' || event.type === 'task_failed';
@@ -1003,6 +1033,7 @@
                 aspectRatio: options.aspectRatio || 'auto',
                 pixelArt: options.pixelArt || null,
                 pixelResults: options.pixelArt ? new Map() : null,
+                pixelLongestEdge: pixelGridLongestEdge(options),
                 outputFormat: options.output_format || 'png',
                 createdAt: new Date().toISOString()
             });
@@ -1378,7 +1409,8 @@
                         setId: requestId, sessionId: result.sessionId
                     }, progress.controller.signal), { stage: 'image', progress, options, itemIndex });
                     if (options.pixelArt && !progress.cancelled) {
-                        asset = await finalizePixelAsset(asset, options.pixelArt, output, progress.controller.signal);
+                        asset = await finalizePixelAsset({ ...asset, setId: requestId }, options.pixelArt, output,
+                            pixelGridLongestEdge(options), progress.controller.signal);
                     }
                     if (progress.cancelled) break;
                     const uri = localImageUrl(asset.path);
@@ -1468,6 +1500,11 @@
                 await saveEditedImage(path);
                 exported += 1;
                 setExported += 1;
+                if (item.result?.pixelNative?.path) {
+                    await saveEditedImage(item.result.pixelNative.path);
+                    exported += 1;
+                    setExported += 1;
+                }
             }
             if (!setExported) skippedSets.push(set.setId);
         }

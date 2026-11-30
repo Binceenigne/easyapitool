@@ -874,6 +874,54 @@
             card.classList.add('has-image-aspect');
         }
 
+        function renderPixelOutputPair(card, result, set) {
+            const native = result.pixelNative;
+            const detail = document.createElement('button');
+            detail.type = 'button';
+            detail.className = card.className;
+            detail.setAttribute('aria-label', '查看原生版');
+            applyImageGenerationItemAspectRatio(detail, { result: native });
+            const image = document.createElement('img');
+            image.className = 'is-pixel-grid';
+            image.alt = '原生像素图';
+            const load = async () => {
+                if (!native.path || !window.pywebview?.api?.load_generated_image) return;
+                try {
+                    const loaded = await window.pywebview.api.load_generated_image(native.path);
+                    if (loaded.ok && loaded.dataUrl) {
+                        native.previewUri = loaded.dataUrl;
+                        image.src = loaded.dataUrl;
+                    }
+                } catch (error) {
+                    console.warn('原生像素图加载失败:', error);
+                }
+            };
+            const source = browserImageSource(native.previewUri, native.fullUri, native.uri);
+            if (source) image.src = source;
+            else void load();
+            image.addEventListener('error', load, { once: true });
+            const overlay = document.createElement('span');
+            overlay.textContent = '查看图片';
+            detail.append(image, overlay);
+            detail.addEventListener('click', () => openImageResultModal({ ...native, transparency: set.transparency }, set.setId));
+            detail.addEventListener('contextmenu', event => {
+                event.preventDefault();
+                void copyGeneratedImage(native);
+            });
+            const figure = (button, label, asset) => {
+                const node = document.createElement('figure');
+                const caption = document.createElement('figcaption');
+                caption.textContent = label + ' · ' + asset.width + '×' + asset.height;
+                node.append(button, caption);
+                return node;
+            };
+            card.setAttribute('aria-label', '查看标准版');
+            const pair = document.createElement('div');
+            pair.className = 'pixel-output-pair';
+            pair.append(figure(card, '标准版', result), figure(detail, '原生版', native));
+            return pair;
+        }
+
         function renderImageGenerationSets() {
             const container = document.getElementById('imageGenerationSets');
             const sets = window.imageEditState.resultSets;
@@ -954,7 +1002,8 @@
                         ? `第 ${set.roundNumber || 1} 轮 · 生成失败 · 保留 ${completedCount} 张`
                         : `第 ${set.roundNumber || 1} 轮 · ${completedCount}/${set.requestedCount} 张 · 已保存`;
                 meta.textContent += ' · ' + String(set.outputFormat || 'png').toUpperCase();
-                const pixelSizes = [...new Set(set.items.map(item => item.result?.pixelGrid ? item.result.actualSize : '').filter(Boolean))];
+                const pixelSizes = [...new Set(set.items.map(item => item.result?.pixelGrid
+                    ? item.result.pixelNative?.actualSize || item.result.actualSize : '').filter(Boolean))];
                 if (pixelSizes.length) {
                     meta.textContent += pixelSizes.length === 1 ? ' · 像素网格 ' + pixelSizes[0].replace('x', '×') : ' · 像素网格';
                 } else if (/^\d+x\d+$/.test(String(set.size || ''))) {
@@ -1128,7 +1177,7 @@
                         overlay.innerHTML = `${iconMarkup('loader-circle', 'icon-16 is-spinning')}<em>等待生成</em>`;
                     }
                     card.append(overlay);
-                    grid.append(card);
+                    grid.append(completed && item.result?.pixelNative ? renderPixelOutputPair(card, item.result, set) : card);
                 });
                 if (reasoningPanel) section.append(reasoningPanel);
                 section.append(grid);
