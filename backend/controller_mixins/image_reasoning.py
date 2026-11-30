@@ -476,6 +476,11 @@ class ImageReasoningMixin:
                 return {"ok": False, "error": "当前密钥档位未开放视觉风格"}
             if reasoning_mode == "instant" and "\nAgent 规划：" in prompt.strip()[len(style_prefix):]:
                 return {"ok": False, "error": "此视觉风格需要使用已开放的思维模式"}
+        if clean_options.get("pixelArt") is not None:
+            if isinstance(tier, dict) and tier.get("visualSkills") is False:
+                return {"ok": False, "error": "当前密钥档位未开放视觉风格"}
+            if reasoning_mode == "instant" or not use_reasoning:
+                return {"ok": False, "error": "像素画需要 Flash 或其他已开放的思维模式"}
         if isinstance(tier, dict) and not tier.get("webSearch"):
             web_search_enabled = False
         reference_limit = self._tier_reference_limit(record)

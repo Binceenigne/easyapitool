@@ -2168,8 +2168,7 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/ych-chen/awesome-gpt-image-2-prompts",
-    "quick": true
+    "source": "https://github.com/ych-chen/awesome-gpt-image-2-prompts"
   },
   {
     "id": "realism",
@@ -2264,8 +2263,7 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
-    ],
-    "quick": true
+    ]
   },
   {
     "id": "luxury-anime",
@@ -2386,6 +2384,439 @@ const IMAGE_VISUAL_SKILLS = [
             "name": "印刷喷枪",
             "prompt": "在形体交接处局部添加细喷枪颗粒，其他区域为大面积纯色，像精心印制的独立插画。",
             "cover": "effects/geometry-variant-3.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pixel-art",
+    "name": "像素画",
+    "title": "像素画 · 网格恢复",
+    "summary": "选择画面类型和色板，成品自动对齐像素网格。PNG 可保留精确色板。",
+    "postprocess": "pixel-grid",
+    "prompt": "用统一方形像素和清晰的色块组织画面，按题材设计轮廓、受光面和阴影，保留必要的有序抖动。优先让主体在小尺寸下可辨，文字仅在用户明确提供时加入。输出应当像原生像素绘制的作品。",
+    "agent": "确定主体、像素密度、构图和色板，先让生图模型绘制干净的原生像素风素材。客户端会在出图后恢复网格并按所选色板映射，无需让模型模拟色板标注、示意网格或后处理过程。",
+    "source": "https://github.com/sorawit-w/agent-skills/tree/main/skills/pixel-art",
+    "cover": "effects/pixel-cover.webp",
+    "steps": [
+      {
+        "id": "style",
+        "name": "画面类型",
+        "choices": [
+          {
+            "id": "auto",
+            "name": "随风格",
+            "prompt": "按主体和构图选合适的像素密度，优先保持轮廓清晰。",
+            "cover": "effects/pixel-auto.webp"
+          },
+          {
+            "id": "close",
+            "name": "特写",
+            "prompt": "用少量大像素块表现单个角色的脸、道具或物品，聚焦一个强轮廓，尽量减少背景细节。",
+            "cover": "effects/pixel-close.webp"
+          },
+          {
+            "id": "flat",
+            "name": "2D 像素画",
+            "prompt": "平面或正面视角，按前景、主体、背景分层。用像素簇和有限的明暗层级建立材质。",
+            "cover": "effects/pixel-flat.webp"
+          },
+          {
+            "id": "perspective",
+            "name": "3D 像素画",
+            "prompt": "在同一像素网格上表现明确的消失点、空间遮挡及透视缩短。远景减少细节，近景用整齐的独立像素簇。",
+            "cover": "effects/pixel-perspective.webp"
+          },
+          {
+            "id": "rpg",
+            "name": "RPG 游戏",
+            "prompt": "构成可读的俯视或斜俯视 RPG 场景，角色与可行走路径清楚，地块、障碍和交互目标有明确边界。",
+            "cover": "effects/pixel-rpg.webp"
+          }
+        ]
+      },
+      {
+        "id": "palette",
+        "name": "配色色板",
+        "choices": [
+          {
+            "id": "auto",
+            "name": "随风格",
+            "prompt": "按主题决定主色和强调色，后处理将成品限制在自适应色板内，最多 32 色。",
+            "cover": "effects/pixel-adaptive.webp"
+          },
+          {
+            "id": "lcd",
+            "name": "液晶屏配色",
+            "prompt": "使用四阶橄榄绿表现早期单色掌机液晶屏。最深色用于轮廓，浅色用于背景或高光。",
+            "cover": "effects/pixel-lcd.webp"
+          },
+          {
+            "id": "ega",
+            "name": "古早16色",
+            "prompt": "使用 EGA 十六色，以高对比的青、紫、蓝和中性色组织画面。色阶用规则像素抖动衔接。",
+            "cover": "effects/pixel-ega.webp"
+          },
+          {
+            "id": "mono",
+            "name": "黑白配色",
+            "prompt": "仅使用黑和白表现形体，靠轮廓、负形或有序抖动传达明暗。",
+            "cover": "effects/pixel-mono.webp"
+          },
+          {
+            "id": "true-color",
+            "name": "真彩色",
+            "prompt": "保留丰富色阶和局部色相变化，仍使用整齐的方形硬边像素。后处理只恢复网格。",
+            "cover": "effects/pixel-true.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "retro-game",
+    "name": "古早游戏",
+    "title": "古早游戏 · 早期主机与 PC",
+    "summary": "八种早期主机和 PC 游戏画面，涵盖贴图、光照和界面风格。",
+    "prompt": "把用户的主题设计成原创古早游戏的原生截图，以当时的几何、贴图、角色和界面表现构成统一画面。继承用户的比例和分辨率。画面不使用现有游戏的角色、地图、界面或标志。",
+    "source": "https://github.com/SummerEngine/summer/tree/main/library/skills/psx-retro-rendering",
+    "cover": "effects/retro-cover.webp",
+    "steps": [
+      {
+        "id": "era",
+        "name": "渲染时代",
+        "choices": [
+          {
+            "id": "ps1",
+            "name": "随风格",
+            "prompt": "采用一般 PS1 风格：简化低多边形模型、低细节位图贴图、克制的顶点光照与距离雾。保持用户所选分辨率和干净边缘，不额外制造锯齿。",
+            "cover": "effects/retro-ps1.webp"
+          },
+          {
+            "id": "dos",
+            "name": "DOS VGA",
+            "prompt": "让画面呈现较少色域、明显硬像素和抖动。场景中的物体用面片精灵，保留较大的原创状态栏、物品格和仪表。",
+            "cover": "effects/retro-dos.webp"
+          },
+          {
+            "id": "rts",
+            "name": "90s RTS",
+            "prompt": "等轴测战术地图，以预渲染精灵表现单位和建筑。地形、碰撞边界、道路与设施在小比例下可辨，可用简洁战术界面。",
+            "cover": "effects/retro-rts.webp"
+          },
+          {
+            "id": "quake",
+            "name": "Quake",
+            "prompt": "用第一人称构图表现原创建筑，设置分段墙体、粗糙低分辨率平铺贴图和烘焙的光暗区域，让 BSP 式转角和空间纵深可读。",
+            "cover": "effects/retro-quake.webp"
+          },
+          {
+            "id": "nds",
+            "name": "NDS",
+            "prompt": "以轻快的掌机色板、低精度 3D 表面与像素纹理绘制场景。角色使用清晰描边、Q 版日系比例和少量明暗面。",
+            "cover": "effects/retro-nds.webp"
+          },
+          {
+            "id": "pc98",
+            "name": "PC-98",
+            "prompt": "做成原创复古视觉小说画面，用约十六色、细密有序抖动和插画分镜表现人物与环境，保留有留白的对白框。",
+            "cover": "effects/retro-pc98.webp"
+          },
+          {
+            "id": "ps2",
+            "name": "PS2",
+            "prompt": "采用早期 3D 游戏材质、低精度动态光源、克制的泛光与运动感，模型比早期主机更细但保留时代纹理。",
+            "cover": "effects/retro-ps2.webp"
+          },
+          {
+            "id": "saturn",
+            "name": "土星",
+            "prompt": "做成早期街机式多边形 3D 画面，使用大量面片和公告板精灵，半透明区表现为棋盘网点，强调速度、几何和游戏感。",
+            "cover": "effects/retro-saturn.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "voxel-world",
+    "name": "方块世界",
+    "title": "方块世界 · Voxel It",
+    "summary": "选定方块化范围、镜头和光影，保有参考图的空间与人物关系。",
+    "edit": true,
+    "prompt": "用规则的立方体几何和低分辨率像素材质构造方块世界。按所选范围保留未转换的部分及身份、位置、主要轮廓和接触阴影。无参考图时以文字描述建立主体和环境，再应用相同的范围、镜头和光影规则。",
+    "source": "https://github.com/Pika-Labs/Pika-Plugins/tree/main/skills/voxel-it",
+    "cover": "effects/voxel-cover.webp",
+    "steps": [
+      {
+        "id": "scope",
+        "name": "作用范围",
+        "choices": [
+          {
+            "id": "all",
+            "name": "不限制",
+            "prompt": "可将人物、物件、环境都用体素重建。根据题目选择自然的转换范围。",
+            "cover": "effects/voxel-all.webp"
+          },
+          {
+            "id": "object",
+            "name": "仅物件",
+            "prompt": "只把指定的物件及其直接接触的配件方块化，人物和环境维持原本的表现。",
+            "cover": "effects/voxel-object.webp",
+            "edit": true
+          },
+          {
+            "id": "background",
+            "name": "仅背景",
+            "prompt": "将建筑、地形和植物方块化，人物、宠物及其持有的物品保持原有表现。",
+            "cover": "effects/voxel-background.webp",
+            "edit": true
+          },
+          {
+            "id": "except-people",
+            "name": "人物保留",
+            "prompt": "将物件和环境一起方块化，保持真人的脸、身形、服装和动作，匹配光线与接触关系。",
+            "cover": "effects/voxel-except.webp",
+            "edit": true
+          }
+        ]
+      },
+      {
+        "id": "view",
+        "name": "画面样式",
+        "choices": [
+          {
+            "id": "isometric",
+            "name": "等轴测 2.5D",
+            "prompt": "以斜上方等轴测构图形成微缩模型或切块地形。面与边保持统一方向，保留位于不同高度的物件关系。",
+            "cover": "effects/voxel-isometric.webp"
+          },
+          {
+            "id": "first-person",
+            "name": "第一人称",
+            "prompt": "采用玩家眼高和游戏截图式透视，可保留简洁的状态元素。只有文字输入时从视线方向组织可进入的空间。",
+            "cover": "effects/voxel-first-person.webp"
+          },
+          {
+            "id": "spectator",
+            "name": "旁观场景",
+            "prompt": "使用自由镜头表现大场景及其空间层次，画面保持干净，无第一人称手部或界面遮挡。",
+            "cover": "effects/voxel-spectator.webp"
+          }
+        ]
+      },
+      {
+        "id": "look",
+        "name": "画面风格",
+        "choices": [
+          {
+            "id": "vanilla",
+            "name": "原版风格",
+            "prompt": "使用朴素的原版式明亮色板、平直的直接光和清晰低分辨率材质，保留辨认度高的立方体边界。",
+            "cover": "effects/voxel-vanilla.webp"
+          },
+          {
+            "id": "beta",
+            "name": "Beta 风格",
+            "prompt": "使用旧版感的平坦照明、克制的草地与天空色板、线性距离雾和简单重复纹理。",
+            "cover": "effects/voxel-beta.webp"
+          },
+          {
+            "id": "cinematic",
+            "name": "Cine 风格",
+            "prompt": "采用有表现力的体积光、软阴影、接触光遮蔽和可信材质。保留清楚的方块几何与像素贴图。",
+            "cover": "effects/voxel-cinematic.webp"
+          },
+          {
+            "id": "remix",
+            "name": "Remix 风格",
+            "prompt": "有参考时尽量匹配原图曝光、色温、光源方向、反射和阴影形状，转换指定内容本身。无参考时用自然摄影的曝光与光影组织体素画面。",
+            "cover": "effects/voxel-remix.webp",
+            "edit": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "liminal-space",
+    "name": "阈限空间",
+    "title": "阈限空间 · 梦核、池核与巨构",
+    "summary": "用熟悉的过渡空间、静默秩序和尺度落差，描绘梦核、砼核、池核和巨构。",
+    "prompt": "围绕用户的主题选定一种空间规则，并用重复、失真的距离或意外的安静营造阈限感。主体轮廓清楚，材质与光线符合该空间。需要尺度对比时可用远处小人物、门、护栏或台阶作参照。遵循用户指定比例。",
+    "source": "https://github.com/Transcendo/gpt-img-skills/tree/main/skills/megastructure-img",
+    "cover": "effects/liminal-cover.webp",
+    "steps": [
+      {
+        "id": "family",
+        "name": "空间方向",
+        "choices": [
+          {
+            "id": "dream",
+            "name": "梦核",
+            "prompt": "把熟悉的童年场所放进不合理但平静的地平线、灯光或门洞关系中。使用柔和旧影像色泽及漫长空白。",
+            "cover": "effects/liminal-dream.webp"
+          },
+          {
+            "id": "concrete",
+            "name": "砼核",
+            "prompt": "突出清水混凝土的板缝、水迹、细孔与修补纹理。构造沉重的承重关系、令人疏离的制度性秩序和低饱和天气。",
+            "cover": "effects/liminal-concrete.webp"
+          },
+          {
+            "id": "pool",
+            "name": "池核",
+            "prompt": "在空旷的室内池馆中安排瓷砖、圆拱、澄清的浅水和彼此连通的空间。以水面倒影、真实焦散和回声感建立气氛。",
+            "cover": "effects/liminal-pool.webp"
+          },
+          {
+            "id": "backrooms",
+            "name": "后室",
+            "prompt": "描写无人使用却一直亮着灯的普通室内区域，荧光灯、过时墙纸、地毯和重复转角让一个空间关系悄悄变得不合理。",
+            "cover": "effects/liminal-backrooms.webp",
+            "edit": true
+          },
+          {
+            "id": "mega",
+            "name": "巨构",
+            "prompt": "将一座几乎无法丈量的结构置于自然或城市尺度之上。选一条主轮廓，由空气透视和可观察的参照揭示体量。",
+            "cover": "effects/liminal-mega.webp"
+          },
+          {
+            "id": "mall",
+            "name": "空商场",
+            "prompt": "停运的扶梯、旧天窗、关门铺面和曾经热闹的装修留在空地里，明亮的材质与寂静形成落差。",
+            "cover": "effects/liminal-mall.webp"
+          },
+          {
+            "id": "industrial",
+            "name": "工业崇高",
+            "prompt": "用水坝、重工业和维护构件形成崇高感。展示真实的排水、锈迹和雾，尺度由护栏和检修路径建立。",
+            "cover": "effects/liminal-industrial.webp"
+          },
+          {
+            "id": "station",
+            "name": "末班站台",
+            "prompt": "无人的夜站、反复延伸的顶灯和远端轨道构成过渡空间。使用真实地砖、低亮度和静默的时间感。",
+            "cover": "effects/liminal-station.webp"
+          }
+        ]
+      },
+      {
+        "id": "concrete-kind",
+        "name": "砼核构型",
+        "when": {
+          "family": [
+            "concrete"
+          ]
+        },
+        "choices": [
+          {
+            "id": "soviet",
+            "name": "苏式纪念碑",
+            "prompt": "厚重石材与混凝土构成去装饰的公共建筑，宽台阶、深窗洞、轴线和石材分缝表达纪念性。",
+            "cover": "effects/liminal-soviet.webp"
+          },
+          {
+            "id": "boundary",
+            "name": "巨墙巨门",
+            "prompt": "将一道雨湿的巨墙贯穿画幅，在很远距离开出狭窄入口。风吹的地面和近处检修物能提供真实尺度。",
+            "cover": "effects/liminal-boundary.webp"
+          },
+          {
+            "id": "order",
+            "name": "纪念广场",
+            "prompt": "用冷灰悬挑板、巨大的基座、开阔的公共台阶和模数一致的缝隙，形成静态空间秩序。",
+            "cover": "effects/liminal-order.webp"
+          }
+        ]
+      },
+      {
+        "id": "pool-kind",
+        "name": "池馆情境",
+        "when": {
+          "family": [
+            "pool"
+          ]
+        },
+        "choices": [
+          {
+            "id": "day",
+            "name": "日光池馆",
+            "prompt": "以高窗或天窗的柔亮自然光照亮浅水和瓷砖，水底有清晰焦散，阴影轻而安静。",
+            "cover": "effects/liminal-pool-day.webp"
+          },
+          {
+            "id": "night",
+            "name": "深夜泳池",
+            "prompt": "让昏暗池馆只有一两盏蓝白灯，保留扶手、泳道与静水，深色中仍读得出方向。",
+            "cover": "effects/liminal-pool-night.webp"
+          },
+          {
+            "id": "infinite",
+            "name": "无限池廊",
+            "prompt": "用重复拱券、侧向开口与无尽的浅水形成安静的空间迷宫。让倒影、薄雾和开口节奏有层次。",
+            "cover": "effects/liminal-pool-infinite.webp"
+          }
+        ]
+      },
+      {
+        "id": "mega-kind",
+        "name": "巨构路线",
+        "when": {
+          "family": [
+            "mega"
+          ]
+        },
+        "choices": [
+          {
+            "id": "waste",
+            "name": "废土遗迹",
+            "prompt": "干涸盐沼里的旧世界铁道、干渠或断桥遗留超出当下用途的尺度，主体安静、少量自然侵蚀。",
+            "cover": "effects/liminal-waste.webp"
+          },
+          {
+            "id": "alien",
+            "name": "异星遗迹",
+            "prompt": "用非人尺度和难以辨认用途的矿物几何构造沉默遗迹，保留可信的地形、冰尘或自然旧化。",
+            "cover": "effects/liminal-alien.webp"
+          },
+          {
+            "id": "pilgrimage",
+            "name": "朝圣长路",
+            "prompt": "从近处一条长路起笔，延伸至几乎不可抵达的远方结构。用极小的行者和层层距离雾表现路程。",
+            "cover": "effects/liminal-pilgrimage.webp"
+          },
+          {
+            "id": "unreturnable",
+            "name": "失归故居",
+            "prompt": "一栋熟悉居所位于无法到达的楼层、悬空位置或重复街区中，保持普通建筑细节与异常空间的对照。",
+            "cover": "effects/liminal-unreturnable.webp"
+          },
+          {
+            "id": "cosmic",
+            "name": "宇宙工程",
+            "prompt": "以轨道环、巨型设施和行星地平线表现尺度，工业结构简洁，光和阴影提供清晰方向。",
+            "cover": "effects/liminal-cosmic.webp"
+          },
+          {
+            "id": "luminous",
+            "name": "明亮遗迹",
+            "prompt": "在明亮自然天气中描写白石遗迹、柔软薄雾与银色边缘光，保持崇高感和充足的可读细节。",
+            "cover": "effects/liminal-luminous.webp"
+          },
+          {
+            "id": "city",
+            "name": "无限都市",
+            "prompt": "层叠的工业楼体、轨道和跨距向远处递进，每层有可读的运输、通风或维护结构。",
+            "cover": "effects/liminal-city.webp"
+          },
+          {
+            "id": "fear",
+            "name": "巨物恐惧",
+            "prompt": "让巨大的未知形体延伸出画幅，克制光色、保持水面或荒地平静，用微小标记突显不可测尺寸。",
+            "cover": "effects/liminal-fear.webp"
           }
         ]
       }

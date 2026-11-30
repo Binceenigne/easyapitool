@@ -441,7 +441,8 @@
                 && features.quality.includes(state.quality) && imageTierAllows('qualities', state.quality)
                 && (state.outputFormat === 'svg' || !features.complexity || (state.complexity === 'auto' ? imageTierAllows('complexities', '*') : imageTierAllows('complexities', state.complexity)))
                 && IMAGE_FORMAT_CHOICES.some(([format]) => format === state.outputFormat && imageTierAllows('formats', format)
-                    && (format !== 'svg' || features.svg && activeImageProfile()?.svg?.enabled === true && state.files.length === 0 && !state.editSession)
+                    && (format !== 'svg' || features.svg && activeImageProfile()?.svg?.enabled === true && state.files.length === 0
+                        && !state.editSession && !imageVisualSkills.pixelArtOptions())
                     && (format !== 'gif' || features.animation));
         }
 
@@ -880,10 +881,13 @@
             const profile = activeImageProfile();
             const svgConfigured = (profile?.catalog?.svg || profile?.svg)?.enabled === true;
             const native = IMAGE_FORMAT_CHOICES.filter(([item]) => item === 'svg' ? features.svg && svgConfigured : item !== 'gif' || features.animation);
+            const pixelArt = imageVisualSkills.pixelArtOptions();
             const formats = native.map(([item, label, tip]) => {
                 const tierLocked = !imageTierAllows('formats', item);
-                const contextLocked = item === 'svg' && (state.files.length > 0 || Boolean(state.editSession));
-                const reason = tierLocked ? '当前档位未开放' : contextLocked ? 'SVG 暂不支持参考图和续作编辑' : '';
+                const contextReason = item !== 'svg' ? '' : pixelArt ? '像素网格恢复使用栅格格式'
+                    : state.files.length || state.editSession ? 'SVG 暂不支持参考图和续作编辑' : '';
+                const contextLocked = Boolean(contextReason);
+                const reason = tierLocked ? '当前档位未开放' : contextReason;
                 return [item, label, reason ? `${reason}。${tip || ''}` : tip, { disabled: tierLocked || contextLocked, tierLocked }];
             });
             const permitted = formats.filter(item => !item[3].disabled);
@@ -1084,11 +1088,15 @@
             const size = imageRequestSize(ratio, resolution, mode);
             document.getElementById('imageEditSize').value = size;
             const resolutionLabel = document.getElementById('imageResolutionLabel');
+            const pixelGrid = imageVisualSkills.pixelArtOptions();
             resolutionLabel.dataset.imageTip = size === 'auto'
                 ? '标清的智能比例由模型决定尺寸。高清和超清根据提示词或参考图确定比例，并请求具体像素尺寸。'
-                : '预计输出 ' + size.replace('x', ' × ') + (Math.max(...size.split('x').map(Number)) < IMAGE_RESOLUTIONS[resolution]
+                : (pixelGrid ? '预计源图 ' : '预计输出 ') + size.replace('x', ' × ') + (Math.max(...size.split('x').map(Number)) < IMAGE_RESOLUTIONS[resolution]
                     ? ' 像素，已按模型的像素上限调整。' : ' 像素。分辨率越高通常用量越大。')
                     + (ratio === 'auto' && resolution !== 'sd' ? ' 智能比例优先采用提示词指定的构图，其次参考续作和参考图，缺省为方图。' : '');
+            if (pixelGrid) {
+                resolutionLabel.dataset.imageTip += ' 成品按恢复出的原生像素网格保存。';
+            }
             const qualitySummary = document.getElementById('imageGenerationQualitySummary');
             qualitySummary.textContent = qualityLabels[window.imageEditState.quality] || '未开放';
             qualitySummary.dataset.quality = window.imageEditState.quality;

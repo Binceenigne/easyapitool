@@ -433,6 +433,7 @@
                 itemIndex: Number(item.itemIndex) || 0
             });
             image.alt = frame.kind === 'final' ? '生成图片' : '过程预览';
+            image.classList.toggle('is-pixel-grid', frame.kind === 'final' && item.result?.pixelGrid === true);
             const frameSource = frame.kind === 'final'
                 ? browserImageSource(item.fullUri || item.result?.fullUri, frame.uri, frame.fallbackUri)
                 : browserImageSource(frame.uri, frame.fallbackUri);
@@ -953,7 +954,12 @@
                         ? `第 ${set.roundNumber || 1} 轮 · 生成失败 · 保留 ${completedCount} 张`
                         : `第 ${set.roundNumber || 1} 轮 · ${completedCount}/${set.requestedCount} 张 · 已保存`;
                 meta.textContent += ' · ' + String(set.outputFormat || 'png').toUpperCase();
-                if (/^\d+x\d+$/.test(String(set.size || ''))) meta.textContent += ' · ' + set.size.replace('x', '×');
+                const pixelSizes = [...new Set(set.items.map(item => item.result?.pixelGrid ? item.result.actualSize : '').filter(Boolean))];
+                if (pixelSizes.length) {
+                    meta.textContent += pixelSizes.length === 1 ? ' · 像素网格 ' + pixelSizes[0].replace('x', '×') : ' · 像素网格';
+                } else if (/^\d+x\d+$/.test(String(set.size || ''))) {
+                    meta.textContent += ' · ' + set.size.replace('x', '×');
+                }
                 meta.textContent += ' · ' + (IMAGE_MODEL_LABELS[set.imageModel] || set.imageModel || 'GPT Image 2.0');
                 heading.append(titleRow, meta);
                 const actions = document.createElement('div');
@@ -1066,6 +1072,7 @@
                     } else if (displayUri) {
                         const image = document.createElement('img');
                         image.alt = item.status === 'completed' ? '生成图片' : '过程预览';
+                        if (completed && item.result?.pixelGrid) image.classList.add('is-pixel-grid');
                         image.addEventListener('load', () => applyImageGenerationItemAspectRatio(card, item, image));
                         image.src = displayUri;
                         const fallbackUri = completed

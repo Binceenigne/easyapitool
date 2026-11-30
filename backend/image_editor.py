@@ -27,6 +27,7 @@ from typing import Any, Callable
 from PIL import Image
 
 from .network_log import log_network_error, new_network_request_id
+from .pixel_grid import pixel_grid_options, recover_pixel_grid
 from .transport import open_request, transport_details
 from mirra_agents.retry import ProviderResponseError, safe_text
 
@@ -1023,7 +1024,7 @@ class ImageSessionStore:
             original_path = output_dir / f"image-{item_index + 1:02d}{suffix}"
             shutil.copy2(source_path, original_path)
             original_bytes = original_path.read_bytes()
-            preview_bytes = image_preview_bytes(original_bytes)
+            preview_bytes = original_bytes if result.get("pixelGrid") else image_preview_bytes(original_bytes)
             preview_path = round_dir / f"image-{item_index + 1:02d}-preview{image_file_suffix(preview_bytes)}"
             preview_path.write_bytes(preview_bytes)
             relative_original = original_path.relative_to(self._session_dir(clean_session_id)).as_posix()
@@ -1038,6 +1039,7 @@ class ImageSessionStore:
                 "height": int(result.get("height") or 0),
                 "sizeBytes": len(original_bytes),
                 "format": str(result.get("format") or suffix.lstrip(".")),
+                "pixelGrid": bool(result.get("pixelGrid")),
                 "actualSize": str(result.get("actualSize") or ""),
                 "quality": str(result.get("quality") or ""),
             }
@@ -1276,6 +1278,7 @@ class ImageSessionStore:
                             "height": int(item_data.get("height") or 0),
                             "sizeBytes": int(item_data.get("sizeBytes") or original_path.stat().st_size),
                             "format": str(item_data.get("format") or original_path.suffix.lstrip(".")),
+                            "pixelGrid": bool(item_data.get("pixelGrid")),
                             "actualSize": str(item_data.get("actualSize") or ""),
                             "quality": str(item_data.get("quality") or ""),
                             "sessionId": str(manifest["sessionId"]),
@@ -1525,6 +1528,7 @@ class ImageGenerationRequest:
     requested_quality: str
     stream: bool
     partial_images: int
+    pixel_art: tuple[int, int] | None = None
 
 
 def _number(value: Any, default: float) -> float:
@@ -1703,6 +1707,7 @@ def prepare_image_generation(
         requested_quality=quality,
         stream=stream,
         partial_images=partial_images,
+        pixel_art=pixel_grid_options(clean_options.get("pixelArt"), output_format),
     )
 
 
@@ -2228,6 +2233,8 @@ class ImageGenerationService:
             result_bytes = base64.b64decode(image_data, validate=True)
         except binascii.Error as exc:
             raise RuntimeError("生图接口返回了无效图片数据") from exc
+        if request.pixel_art is not None:
+            result_bytes = recover_pixel_grid(result_bytes, request.pixel_art, request.output_format)
 
         if request.output_format == "svg":
             dimensions = svg_size(result_bytes)
@@ -2248,7 +2255,8 @@ class ImageGenerationService:
         output_path = output_dir / (
             f"image-generation-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:8]}{suffix}"
         )
-        preview_uri = image_preview_data_url(result_bytes)
+        pixel_grid = request.pixel_art is not None
+        preview_uri = image_data_url(result_bytes) if pixel_grid else image_preview_data_url(result_bytes)
         output_path.write_bytes(result_bytes)
         return {
             "ok": True,
@@ -2263,7 +2271,8 @@ class ImageGenerationService:
             "quality": response.get("quality") or request.fields["quality"],
             "requestedQuality": request.requested_quality,
             "requestedSize": request.requested_size,
-            "actualSize": response.get("size") or f"{width}x{height}",
+            "actualSize": f"{width}x{height}" if pixel_grid else response.get("size") or f"{width}x{height}",
+            "pixelGrid": pixel_grid,
             "stream": request.stream,
             "partialImagesRequested": request.partial_images if request.stream else 0,
             "partialImagesReceived": int(response.get("partial_images_received") or 0),
