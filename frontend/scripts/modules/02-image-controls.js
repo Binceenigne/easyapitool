@@ -357,6 +357,7 @@
             closeImageReasoningMenu();
             clearTimeout(panel.__hideTimer);
             panel.hidden = false;
+            updateImageGenerationControlSummary();
             positionImageGenerationPanel();
             button.setAttribute('aria-expanded', 'true');
             const icon = button.querySelector('[data-lucide="chevron-up"], [data-lucide="chevron-down"], svg:last-child');
@@ -448,7 +449,7 @@
             const state = window.imageEditState;
             return { imageModel: state.imageModel, output_format: state.outputFormat,
                 quality: state.quality, complexity: state.complexity, background: state.transparency,
-                size: document.getElementById('imageEditSize').value, frame_count: state.frameCount,
+                size: imageRequestSize(effectiveImageRatio(), state.resolution), frame_count: state.frameCount,
                 frame_duration_ms: 200, imageCount: state.imageCount, resolution: state.resolution };
         }
 
@@ -937,8 +938,44 @@
             return supportsImageRatio(ratio, mode) ? ratio : 'auto';
         }
 
-        function imageRequestSize(ratio, resolution, mode = imageModelFeatures().sizeMode) {
-            if (ratio === 'auto' && (activeImageTier()?.maxResolution ?? 3840) < 3840) ratio = '1:1';
+        function smartImageAspectRatio(prompt = document.getElementById('imageEditPrompt').value) {
+            for (const [, width, height] of prompt.normalize('NFKC').matchAll(/(?<![\d:])(\d{1,2})\s*:\s*(\d{1,2})(?![\d:])/g)) {
+                const ratio = width + ':' + height;
+                if (Object.hasOwn(IMAGE_SIZE_PRESETS, ratio)) return ratio;
+            }
+            if (/方图|正方形(?:画面|构图)|\bsquare (?:format|composition|image)\b/i.test(prompt)) return '1:1';
+            if (/竖[图版屏幅]|纵向[构画]|\b(?:portrait|vertical) (?:format|orientation|composition|poster|image)\b/i.test(prompt)) return '9:16';
+            if (/横[图版屏幅]|宽屏|横向[构画]|\b(?:landscape|horizontal|wide) (?:format|orientation|composition|poster|image)\b/i.test(prompt)) return '16:9';
+
+            const previous = imageGenerationSetById(window.imageEditState.editSession?.setId)
+                ?.items.find(item => item.status === 'completed')?.result;
+            const reference = document.querySelector('#editImageList .image-edit-file > img');
+            const aspect = previous?.width && previous?.height
+                ? previous.width / previous.height
+                : reference?.naturalWidth / reference?.naturalHeight;
+            if (!Number.isFinite(aspect) || aspect <= 0) return '1:1';
+            let closest = '1:1';
+            let distance = Infinity;
+            for (const candidate of Object.keys(IMAGE_SIZE_PRESETS)) {
+                if (candidate === 'auto') continue;
+                const [width, height] = candidate.split(':').map(Number);
+                const difference = Math.abs(Math.log(width / height / aspect));
+                if (difference < distance) {
+                    closest = candidate;
+                    distance = difference;
+                }
+            }
+            return closest;
+        }
+
+        function imageRequestSize(ratio, resolution, mode = imageModelFeatures().sizeMode, prompt) {
+            if (ratio === 'auto') {
+                if (mode === 'flexible' && (resolution === 'hd' || resolution === 'uhd')) {
+                    ratio = smartImageAspectRatio(prompt);
+                } else if ((activeImageTier()?.maxResolution ?? 3840) < 3840) {
+                    ratio = '1:1';
+                }
+            }
             if (ratio === 'auto') return 'auto';
             if (mode === 'fixed') return STANDARD_IMAGE_SIZES[ratio] || 'auto';
             if (mode !== 'flexible') return 'auto';
@@ -1048,9 +1085,10 @@
             document.getElementById('imageEditSize').value = size;
             const resolutionLabel = document.getElementById('imageResolutionLabel');
             resolutionLabel.dataset.imageTip = size === 'auto'
-                ? '最长边控制输出的像素档位。智能比例由模型决定尺寸，选择固定比例后可应用标清、高清或超清。'
+                ? '标清的智能比例由模型决定尺寸。高清和超清根据提示词或参考图确定比例，并请求具体像素尺寸。'
                 : '预计输出 ' + size.replace('x', ' × ') + (Math.max(...size.split('x').map(Number)) < IMAGE_RESOLUTIONS[resolution]
-                    ? ' 像素，已按模型的像素上限调整。' : ' 像素。分辨率越高通常用量越大。');
+                    ? ' 像素，已按模型的像素上限调整。' : ' 像素。分辨率越高通常用量越大。')
+                    + (ratio === 'auto' && resolution !== 'sd' ? ' 智能比例优先采用提示词指定的构图，其次参考续作和参考图，缺省为方图。' : '');
             const qualitySummary = document.getElementById('imageGenerationQualitySummary');
             qualitySummary.textContent = qualityLabels[window.imageEditState.quality] || '未开放';
             qualitySummary.dataset.quality = window.imageEditState.quality;
