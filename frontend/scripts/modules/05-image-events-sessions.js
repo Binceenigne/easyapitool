@@ -1028,7 +1028,7 @@
             const imageCount = window.imageEditState.imageCount;
             const aspectRatio = effectiveImageRatio();
             const transparency = window.imageEditState.transparency;
-            const { outputFormat, complexity, quality, frameCount } = window.imageEditState;
+            const { outputFormat, complexity, quality, frameCount, resolution } = window.imageEditState;
             if (outputFormat === 'svg' && (files.length || session || imageCount !== 1)) {
                 return showToast('SVG 仅支持单张生成，请先移除参考图并退出续作', 'error');
             }
@@ -1044,8 +1044,8 @@
             const requestOptions = {
                 ...(requestPrompt !== finalPrompt ? { originalPrompt: finalPrompt } : {}),
                 imageModel: window.imageEditState.imageModel,
-                size: document.getElementById('imageEditSize').value,
-                resolution: window.imageEditState.resolution,
+                size: imageRequestSize(aspectRatio, resolution, imageModelFeatures().sizeMode, finalPrompt),
+                resolution,
                 aspectRatio,
                 background: transparency,
                 quality,
