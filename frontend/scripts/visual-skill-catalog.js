@@ -2844,6 +2844,7 @@ const IMAGE_VISUAL_SKILLS = [
   },
   {
     "id": "disaster-documentary",
+    "cover": "effects/new-disaster-storm.webp",
     "name": "灾变纪实",
     "title": "自然灾害与极端天气",
     "summary": "用纪实视角表现风暴、洪水、火山与灾后世界。",
@@ -2931,6 +2932,7 @@ const IMAGE_VISUAL_SKILLS = [
   },
   {
     "id": "photography-director",
+    "cover": "effects/new-phototype-portrait.webp",
     "name": "摄影导演",
     "title": "摄影导演 · 场景与氛围",
     "summary": "组合人像、纪实、时尚和镜头氛围，强调真实动作与光线。",
@@ -3048,6 +3050,7 @@ const IMAGE_VISUAL_SKILLS = [
   },
   {
     "id": "poster-design",
+    "cover": "effects/poster-source-swiss-editorial.webp",
     "name": "海报设计",
     "title": "设计师海报 · 视觉风格",
     "summary": "二十种专业海报方向，按内容组织字级、图形与版面。",
@@ -3184,6 +3187,7 @@ const IMAGE_VISUAL_SKILLS = [
   },
   {
     "id": "brand-visual",
+    "cover": "effects/new-brand-identity.webp",
     "name": "品牌视觉",
     "title": "品牌与中文视觉",
     "summary": "从标志、包装到社媒物料，建立统一的品牌视觉语言。",
@@ -3247,6 +3251,7 @@ const IMAGE_VISUAL_SKILLS = [
   },
   {
     "id": "ecommerce-studio",
+    "cover": "effects/new-ecom-website-home.webp",
     "name": "电商创作",
     "title": "电商创作 · 商品与广告",
     "summary": "商品主图、广告、详情说明与基于参考图的编辑。",
@@ -3610,6 +3615,7 @@ const IMAGE_VISUAL_SKILLS = [
   },
   {
     "id": "commercial-photo",
+    "cover": "effects/new-commercial-dark.webp",
     "name": "商业摄影",
     "title": "商业摄影 · 商品与材质",
     "summary": "面向商品的静物布光、材质和创意广告。",
@@ -3673,6 +3679,7 @@ const IMAGE_VISUAL_SKILLS = [
   },
   {
     "id": "content-visual",
+    "cover": "effects/cc2-handdrawn_knowledge_card.webp",
     "name": "内容配图",
     "title": "内容配图 · 中文视觉与图标",
     "summary": "知识图解、东方插画、材质字体、微缩场景及图标风格。",
