@@ -5,6 +5,14 @@ pub(crate) struct Grid {
     rows: Vec<usize>,
 }
 
+struct GridVote {
+    pitch: f64,
+    left: u32,
+    top: u32,
+    columns: Vec<f64>,
+    rows: Vec<f64>,
+}
+
 // Premultiplication ignores hidden RGB. The floor removes diffuse changes and noise.
 fn transition(bytes: &[u8], a: usize, b: usize) -> u32 {
     let (alpha, beta) = (i32::from(bytes[a + 3]), i32::from(bytes[b + 3]));
@@ -139,80 +147,132 @@ fn estimate_pitch(profile: &[f64], near: Option<f64>) -> Option<f64> {
     best
 }
 
-// Compare alternating boundary phases in short strips. A true half-size grid
-// has repeated edges in both phases; interpolation/noise inside larger cells
-// does not. Local phase fitting tolerates AI grid drift without treating every
-// small color variation as an additional pixel.
-fn subdivision_supported(profile: &[f64], pitch: f64) -> bool {
-    if pitch < 5.0 || (profile.len() as f64) < pitch * 6.0 {
-        return false;
-    }
-    let radius = (pitch * 0.25).round() as usize;
-    let sharp: Vec<f64> = profile
+fn boundary_phase(profile: &[f64], pitch: f64) -> f64 {
+    (0..(pitch * 2.0).ceil() as usize)
+        .map(|step| {
+            let phase = step as f64 * 0.5;
+            let score = profile
+                .iter()
+                .enumerate()
+                .map(|(i, &strength)| {
+                    let distance = (i as f64 - phase + pitch * 0.5).rem_euclid(pitch) - pitch * 0.5;
+                    strength * (1.0 - distance.abs() / (pitch * 0.15).max(0.75)).max(0.0)
+                })
+                .sum::<f64>();
+            (phase, score)
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(0.0, |p| p.0)
+}
+
+fn shared_phase(phases: &[f64], pitch: f64) -> Option<f64> {
+    let distance = |a: f64, b: f64| (a - b + pitch * 0.5).rem_euclid(pitch) - pitch * 0.5;
+    let tolerance = (pitch * 0.15).max(0.75);
+    let center = phases.iter().copied().max_by_key(|&phase| {
+        phases
+            .iter()
+            .filter(|&&other| distance(other, phase).abs() <= tolerance)
+            .count()
+    })?;
+    let inliers: Vec<_> = phases
         .iter()
-        .enumerate()
-        .map(|(i, &v)| {
-            let left = profile[i.saturating_sub(radius)];
-            let right = profile[(i + radius).min(profile.len() - 1)];
-            (v - (left + right) * 0.5).max(0.0)
+        .map(|&p| distance(p, center))
+        .filter(|d| d.abs() <= tolerance)
+        .collect();
+    (inliers.len() * 4 >= phases.len() * 3)
+        .then(|| (center + inliers.iter().sum::<f64>() / inliers.len() as f64).rem_euclid(pitch))
+}
+
+// A small high-contrast half-pixel patch can dominate a global edge projection.
+// Give independent image regions one vote each, then require both pitch and
+// phase agreement before replacing that fine lattice with the dominant grid.
+fn reject_local_half_pixels(image: &RgbaImage, pitch: f64) -> Option<(f64, f64, f64)> {
+    let nx = (image.width() as f64 / (pitch * 20.0))
+        .floor()
+        .clamp(2.0, 4.0) as u32;
+    let ny = (image.height() as f64 / (pitch * 20.0))
+        .floor()
+        .clamp(2.0, 4.0) as u32;
+    let mut active = 0;
+    let mut fine = 0;
+    let mut coarse = Vec::new();
+    for y in 0..ny {
+        for x in 0..nx {
+            let left = x * image.width() / nx;
+            let top = y * image.height() / ny;
+            let width = (x + 1) * image.width() / nx - left;
+            let height = (y + 1) * image.height() / ny - top;
+            let patch = image::imageops::crop_imm(image, left, top, width, height).to_image();
+            let (columns, rows) = profiles(&patch);
+            if columns.iter().filter(|&&v| v > 0.0).count() < 6
+                || rows.iter().filter(|&&v| v > 0.0).count() < 6
+            {
+                continue;
+            }
+            active += 1;
+            let small = estimate_pitch(&columns, Some(pitch))
+                .zip(estimate_pitch(&rows, Some(pitch)))
+                .filter(|(px, py)| px.max(*py) / px.min(*py) <= 1.13);
+            let large = estimate_pitch(&columns, Some(pitch * 2.0))
+                .zip(estimate_pitch(&rows, Some(pitch * 2.0)));
+            match (small, large) {
+                (None, Some((px, py))) if px.max(py) / px.min(py) <= 1.13 => {
+                    coarse.push(GridVote {
+                        pitch: (px + py) * 0.5,
+                        left,
+                        top,
+                        columns,
+                        rows,
+                    });
+                }
+                (Some(_), None) => fine += 1,
+                _ => {}
+            }
+        }
+    }
+    // Coarsening is specific to a minority fine-grid region. A globally fine
+    // image, an ambiguous mixture, or a uniform coarse proposal stays unchanged.
+    if fine == 0
+        || coarse.len() < 3
+        || coarse.len() * 4 < (coarse.len() + fine) * 3
+        || coarse.len() * 2 < active
+    {
+        return None;
+    }
+    let mut pitches: Vec<_> = coarse.iter().map(|vote| vote.pitch).collect();
+    pitches.sort_by(f64::total_cmp);
+    let selected = pitches[pitches.len() / 2];
+    let x_phases: Vec<_> = coarse
+        .iter()
+        .map(|vote| {
+            (boundary_phase(&vote.columns, selected) + f64::from(vote.left)).rem_euclid(selected)
         })
         .collect();
-    if sharp.iter().sum::<f64>() < profile.iter().sum::<f64>() * 0.08 {
-        return false;
-    }
-    let window = ((pitch * 12.0).round() as usize).max(32);
-    let tolerance = (pitch * 0.12).clamp(0.6, 1.5);
-    let mut weight = 0.0;
-    let mut balance = 0.0;
-    let mut concentration = 0.0;
-    for strip in sharp.chunks(window) {
-        if (strip.len() as f64) < pitch * 4.0 {
-            continue;
-        }
-        let total: f64 = strip.iter().sum();
-        if total == 0.0 {
-            continue;
-        }
-        let mut best = (0.0_f64, 0.0_f64);
-        for phase in 0..(pitch * 2.0).ceil() as usize {
-            let origin = phase as f64 * 0.25;
-            let mut energies = [0.0; 2];
-            for (i, &v) in strip.iter().enumerate() {
-                let distance = (i as f64 - origin).rem_euclid(pitch);
-                let a = distance.min(pitch - distance);
-                let b = (distance - pitch * 0.5).abs();
-                energies[0] += v * (1.0 - a / tolerance).max(0.0);
-                energies[1] += v * (1.0 - b / tolerance).max(0.0);
-            }
-            if energies[0] + energies[1] > best.0 + best.1 {
-                best = (energies[0], energies[1]);
-            }
-        }
-        if best.0.max(best.1) == 0.0 {
-            continue;
-        }
-        balance += total * best.0.min(best.1) / best.0.max(best.1);
-        // Normalize against the coverage of two triangular phase windows.
-        concentration += (best.0 + best.1) * pitch / (2.0 * tolerance);
-        weight += total;
-    }
-    weight > 0.0 && balance / weight >= 0.4 && concentration / weight >= 1.3
+    let y_phases: Vec<_> = coarse
+        .iter()
+        .map(|vote| {
+            (boundary_phase(&vote.rows, selected) + f64::from(vote.top)).rem_euclid(selected)
+        })
+        .collect();
+    Some((
+        selected,
+        shared_phase(&x_phases, selected)?,
+        shared_phase(&y_phases, selected)?,
+    ))
 }
 
-fn fallback_pitch(columns: &[f64], rows: &[f64], proposed: f64) -> f64 {
-    if subdivision_supported(columns, proposed) && subdivision_supported(rows, proposed) {
-        proposed * 0.5
-    } else {
-        proposed
-    }
-}
-
-fn cuts(profile: &[f64], pitch: f64, fixed_origin: bool) -> Vec<usize> {
+fn cuts(profile: &[f64], pitch: f64, fixed_origin: bool, origin: Option<f64>) -> Vec<usize> {
     let size = profile.len();
     let (anchor, strength) = profile
         .iter()
         .copied()
         .enumerate()
+        .filter(|&(i, _)| {
+            origin.is_none_or(|phase| {
+                let distance = (i as f64 - phase + pitch * 0.5).rem_euclid(pitch) - pitch * 0.5;
+                distance.abs() <= (pitch * 0.15).max(0.75)
+            })
+        })
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .expect("detected axes have at least six edges");
     let radius = pitch * 0.31;
@@ -347,11 +407,20 @@ impl Grid {
                 return None;
             }
             let proposed = (d.step_x + d.step_y) / 2.0 * f64::from(factor);
-            fallback_pitch(&columns, &rows, proposed)
+            if proposed >= 5.0 {
+                proposed * 0.5
+            } else {
+                proposed
+            }
+        };
+        let correction = reject_local_half_pixels(image, pitch);
+        let (pitch, x_phase, y_phase) = match correction {
+            Some((p, x, y)) => (p, Some(x), Some(y)),
+            None => (pitch, None, None),
         };
         Some(Self {
-            columns: cuts(&columns, pitch, fallback),
-            rows: cuts(&rows, pitch, fallback),
+            columns: cuts(&columns, pitch, fallback || correction.is_some(), x_phase),
+            rows: cuts(&rows, pitch, fallback || correction.is_some(), y_phase),
         })
     }
 
@@ -421,52 +490,7 @@ impl Grid {
 
 #[cfg(test)]
 mod grid_tests {
-    use super::{cuts, fallback_pitch};
-
-    fn edge_profile(pitch: f64, midpoint_strength: f64, drift: bool) -> Vec<f64> {
-        let mut profile = vec![2.0; 420];
-        for n in 1..(400.0 / pitch) as usize {
-            // Shift phase between strips, like an AI image with local drift.
-            let shift = if drift && n > 18 { 2.0 } else { 0.0 };
-            let edge = (n as f64 * pitch + shift).round() as usize;
-            profile[edge] += 100.0;
-            profile[edge - 1] += 16.0;
-            profile[edge + 1] += 16.0;
-            let middle = (n as f64 * pitch + pitch * 0.5 + shift).round() as usize;
-            profile[middle] += midpoint_strength;
-        }
-        profile
-    }
-
-    #[test]
-    fn keeps_the_detected_pitch_when_midpoints_are_only_faint_texture() {
-        let profile = edge_profile(10.0, 12.0, true);
-        assert_eq!(fallback_pitch(&profile, &profile, 10.0), 10.0);
-    }
-
-    #[test]
-    fn splits_a_multiple_when_both_axes_have_repeated_half_size_edges() {
-        let profile = edge_profile(10.0, 85.0, true);
-        assert_eq!(fallback_pitch(&profile, &profile, 10.0), 5.0);
-    }
-
-    #[test]
-    fn one_axis_or_a_single_local_detail_cannot_force_a_finer_square_grid() {
-        let coarse = edge_profile(10.0, 0.0, false);
-        let fine = edge_profile(10.0, 100.0, false);
-        assert_eq!(fallback_pitch(&coarse, &fine, 10.0), 10.0);
-        let mut detail = coarse.clone();
-        for edge in (105..145).step_by(10) {
-            detail[edge] += 100.0;
-        }
-        assert_eq!(fallback_pitch(&detail, &detail, 10.0), 10.0);
-    }
-
-    #[test]
-    fn a_diffuse_gradient_does_not_support_subdivision() {
-        let profile: Vec<_> = (0..420).map(|i| 10.0 + (i as f64 / 70.0).sin()).collect();
-        assert_eq!(fallback_pitch(&profile, &profile, 10.0), 10.0);
-    }
+    use super::cuts;
 
     #[test]
     fn fixed_origin_does_not_accumulate_edge_shifts() {
@@ -477,7 +501,7 @@ mod grid_tests {
         for edge in (21..200).step_by(10) {
             profile[edge] = 80.0;
         }
-        let boundaries = cuts(&profile, 10.0, true);
+        let boundaries = cuts(&profile, 10.0, true, None);
         assert_eq!(boundaries.len() - 1, 20);
         assert!(boundaries.windows(2).all(|pair| pair[1] > pair[0]));
         assert_eq!(boundaries.last().copied(), Some(200));

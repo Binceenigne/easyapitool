@@ -427,6 +427,62 @@ mod tests {
     }
 
     #[test]
+    fn localized_high_contrast_half_pixels_do_not_set_the_canvas_grid() {
+        for pitch in [6, 8, 12] {
+            for patch_cells in [16, 32] {
+                let source = RgbaImage::from_fn(64 * pitch, 64 * pitch, |x, y| {
+                    let column = x / pitch;
+                    let row = y / pitch;
+                    let in_patch = (16..16 + patch_cells).contains(&column)
+                        && (16..16 + patch_cells).contains(&row);
+                    let value = if in_patch {
+                        if (x / (pitch / 2) + y / (pitch / 2)) % 2 == 0 {
+                            8
+                        } else {
+                            248
+                        }
+                    } else {
+                        72 + ((column + row) % 4) as u8 * 4
+                    };
+                    Rgba([value, value, value, 255])
+                });
+                let grid = Grid::detect(&source).unwrap();
+                assert_eq!(
+                    grid.dimensions(),
+                    (64, 64),
+                    "pitch {pitch}, patch {patch_cells}"
+                );
+                for (x, y, pixel) in grid.sample(&source).enumerate_pixels() {
+                    if !(16..16 + patch_cells).contains(&x) || !(16..16 + patch_cells).contains(&y)
+                    {
+                        let value = 72 + ((x + y) % 4) as u8 * 4;
+                        assert_eq!(pixel.0, [value, value, value, 255]);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn genuinely_fine_pixels_with_a_high_contrast_patch_stay_fine() {
+        let source = RgbaImage::from_fn(512, 512, |x, y| {
+            let column = x / 4;
+            let row = y / 4;
+            let value = if (32..64).contains(&column) && (32..64).contains(&row) {
+                if (column + row) % 2 == 0 {
+                    8
+                } else {
+                    248
+                }
+            } else {
+                72 + ((column + row) % 4) as u8 * 4
+            };
+            Rgba([value, value, value, 255])
+        });
+        assert_eq!(Grid::detect(&source).unwrap().dimensions(), (128, 128));
+    }
+
+    #[test]
     fn preserves_png_and_alpha_when_the_source_has_no_reliable_grid() {
         let source = RgbaImage::from_fn(290, 220, |x, y| {
             Rgba([(x / 2) as u8, y as u8, 192, (60 + y / 2) as u8])
