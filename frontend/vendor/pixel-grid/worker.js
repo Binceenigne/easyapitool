@@ -1,4 +1,4 @@
-const moduleReady = fetch(new URL('mirra_pixel_grid.wasm?v=4', self.location.href))
+const moduleReady = fetch(new URL('mirra_pixel_grid.wasm?v=5', self.location.href))
     .then(response => {
         if (!response.ok) throw new Error('像素网格恢复组件不可用');
         return response.arrayBuffer();

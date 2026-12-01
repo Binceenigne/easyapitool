@@ -571,7 +571,7 @@
             const response = await fetch(localImageUrl(asset.path), { signal });
             if (!response.ok) throw new Error('无法读取待恢复的像素画源图');
             const bytes = await response.arrayBuffer();
-            const worker = new Worker('vendor/pixel-grid/worker.js?v=4');
+            const worker = new Worker('vendor/pixel-grid/worker.js?v=5');
             let recovered;
             try {
                 recovered = await new Promise((resolve, reject) => {
