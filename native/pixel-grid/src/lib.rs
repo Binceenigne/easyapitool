@@ -396,6 +396,37 @@ mod tests {
     }
 
     #[test]
+    fn recovers_dense_boundaries_despite_alternating_cell_widths() {
+        for pitch in [6, 9, 12] {
+            for shift in 1..=(pitch / 3) {
+                let edge = |i: u32, reverse: bool| {
+                    let jitter = match i % 3 {
+                        1 => shift as i32,
+                        2 => -(shift as i32),
+                        _ => 0,
+                    };
+                    (i as i32 * pitch as i32 + if reverse { -jitter } else { jitter }) as u32
+                };
+                let x_edges: Vec<_> = (0..=40).map(|i| edge(i, false)).collect();
+                let y_edges: Vec<_> = (0..=33).map(|i| edge(i, true)).collect();
+                let source = RgbaImage::from_fn(40 * pitch, 33 * pitch, |x, y| {
+                    let column = x_edges.partition_point(|&v| v <= x) - 1;
+                    let row = y_edges.partition_point(|&v| v <= y) - 1;
+                    let [r, g, b] = LCD[(column + row) % 4];
+                    Rgba([r, g, b, 255])
+                });
+                let result = process(&png(&source), 4).unwrap();
+                let image = image::load_from_memory(&result).unwrap();
+                assert_eq!(
+                    (image.width(), image.height()),
+                    (40, 33),
+                    "pitch {pitch}, jitter {shift}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn preserves_png_and_alpha_when_the_source_has_no_reliable_grid() {
         let source = RgbaImage::from_fn(290, 220, |x, y| {
             Rgba([(x / 2) as u8, y as u8, 192, (60 + y / 2) as u8])

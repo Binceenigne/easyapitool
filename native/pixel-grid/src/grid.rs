@@ -38,18 +38,54 @@ fn profiles(image: &RgbaImage) -> (Vec<f64>, Vec<f64>) {
     (columns, rows)
 }
 
-// Score a period using nearby edge pairs, allowing a few missing or shifted
-// boundaries. Adjacent pairs distinguish a pixel from a multiple of its width.
-fn estimate_pitch(profile: &[f64], near: Option<f64>) -> Option<f64> {
+fn profile_peaks(profile: &[f64]) -> Vec<(f64, f64)> {
     let threshold = profile.iter().copied().fold(0.0, f64::max) * 0.16;
-    let peaks: Vec<_> = profile
+    profile
         .windows(3)
         .enumerate()
         .filter_map(|(index, values)| {
             (values[1] > threshold && values[1] > values[0] && values[1] >= values[2])
                 .then_some(((index + 1) as f64, values[1]))
         })
-        .collect();
+        .collect()
+}
+
+// When most boundaries are visible, fit the entire ordered edge sequence.
+// Adjacent gaps alone confuse alternating wide/narrow cells with finer pixels.
+fn dense_pitch(profile: &[f64]) -> Option<f64> {
+    let peaks = profile_peaks(profile);
+    if peaks.len() < 8 {
+        return None;
+    }
+    let mean_index = (peaks.len() - 1) as f64 * 0.5;
+    let mean_position = peaks.iter().map(|p| p.0).sum::<f64>() / peaks.len() as f64;
+    let mut covariance = 0.0;
+    let mut variance = 0.0;
+    for (i, &(position, _)) in peaks.iter().enumerate() {
+        let index = i as f64 - mean_index;
+        covariance += index * (position - mean_position);
+        variance += index * index;
+    }
+    let pitch = covariance / variance;
+    if pitch < 2.0 {
+        return None;
+    }
+    let mut squared_error = 0.0;
+    let mut largest_error = 0.0_f64;
+    for (i, &(position, _)) in peaks.iter().enumerate() {
+        let residual = position - mean_position - (i as f64 - mean_index) * pitch;
+        squared_error += residual * residual;
+        largest_error = largest_error.max(residual.abs());
+    }
+    ((squared_error / peaks.len() as f64).sqrt() <= pitch * 0.3
+        && largest_error <= pitch * 0.45 + 0.5)
+        .then_some(pitch)
+}
+
+// Score a period using nearby edge pairs, allowing a few missing or shifted
+// boundaries. Adjacent pairs distinguish a pixel from a multiple of its width.
+fn estimate_pitch(profile: &[f64], near: Option<f64>) -> Option<f64> {
+    let peaks = profile_peaks(profile);
     if peaks.len() < 6 {
         return None;
     }
@@ -101,6 +137,74 @@ fn estimate_pitch(profile: &[f64], near: Option<f64>) -> Option<f64> {
         }
     }
     best
+}
+
+// Compare alternating boundary phases in short strips. A true half-size grid
+// has repeated edges in both phases; interpolation/noise inside larger cells
+// does not. Local phase fitting tolerates AI grid drift without treating every
+// small color variation as an additional pixel.
+fn subdivision_supported(profile: &[f64], pitch: f64) -> bool {
+    if pitch < 5.0 || (profile.len() as f64) < pitch * 6.0 {
+        return false;
+    }
+    let radius = (pitch * 0.25).round() as usize;
+    let sharp: Vec<f64> = profile
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| {
+            let left = profile[i.saturating_sub(radius)];
+            let right = profile[(i + radius).min(profile.len() - 1)];
+            (v - (left + right) * 0.5).max(0.0)
+        })
+        .collect();
+    if sharp.iter().sum::<f64>() < profile.iter().sum::<f64>() * 0.08 {
+        return false;
+    }
+    let window = ((pitch * 12.0).round() as usize).max(32);
+    let tolerance = (pitch * 0.12).clamp(0.6, 1.5);
+    let mut weight = 0.0;
+    let mut balance = 0.0;
+    let mut concentration = 0.0;
+    for strip in sharp.chunks(window) {
+        if (strip.len() as f64) < pitch * 4.0 {
+            continue;
+        }
+        let total: f64 = strip.iter().sum();
+        if total == 0.0 {
+            continue;
+        }
+        let mut best = (0.0_f64, 0.0_f64);
+        for phase in 0..(pitch * 2.0).ceil() as usize {
+            let origin = phase as f64 * 0.25;
+            let mut energies = [0.0; 2];
+            for (i, &v) in strip.iter().enumerate() {
+                let distance = (i as f64 - origin).rem_euclid(pitch);
+                let a = distance.min(pitch - distance);
+                let b = (distance - pitch * 0.5).abs();
+                energies[0] += v * (1.0 - a / tolerance).max(0.0);
+                energies[1] += v * (1.0 - b / tolerance).max(0.0);
+            }
+            if energies[0] + energies[1] > best.0 + best.1 {
+                best = (energies[0], energies[1]);
+            }
+        }
+        if best.0.max(best.1) == 0.0 {
+            continue;
+        }
+        balance += total * best.0.min(best.1) / best.0.max(best.1);
+        // Normalize against the coverage of two triangular phase windows.
+        concentration += (best.0 + best.1) * pitch / (2.0 * tolerance);
+        weight += total;
+    }
+    weight > 0.0 && balance / weight >= 0.4 && concentration / weight >= 1.3
+}
+
+fn fallback_pitch(columns: &[f64], rows: &[f64], proposed: f64) -> f64 {
+    if subdivision_supported(columns, proposed) && subdivision_supported(rows, proposed) {
+        proposed * 0.5
+    } else {
+        proposed
+    }
 }
 
 fn cuts(profile: &[f64], pitch: f64, fixed_origin: bool) -> Vec<usize> {
@@ -193,8 +297,17 @@ impl Grid {
             }
             Some((x + y) / 2.0)
         };
+        let primary = old();
+        let regular = dense_pitch(&columns)
+            .zip(dense_pitch(&rows))
+            .and_then(|(x, y)| (x.max(y) / x.min(y) <= 1.13).then_some((x + y) * 0.5));
+        let corrected =
+            regular.filter(|&p| primary.is_none_or(|prior| p.max(prior) / p.min(prior) > 1.13));
         let mut fallback = false;
-        let pitch = if let Some(p) = old() {
+        let pitch = if let Some(p) = corrected {
+            fallback = true;
+            p
+        } else if let Some(p) = primary {
             p
         } else {
             fallback = true;
@@ -233,15 +346,8 @@ impl Grid {
             {
                 return None;
             }
-            let coarse = (d.step_x + d.step_y) / 2.0 * f64::from(factor);
-            // A coarse edge period can be a multiple of the real cell size.
-            // Favor a finer square lattice so small scene details survive; this
-            // is an intentionally conservative detail-preservation heuristic.
-            if coarse >= 5.0 {
-                coarse / 2.0
-            } else {
-                coarse
-            }
+            let proposed = (d.step_x + d.step_y) / 2.0 * f64::from(factor);
+            fallback_pitch(&columns, &rows, proposed)
         };
         Some(Self {
             columns: cuts(&columns, pitch, fallback),
@@ -315,7 +421,52 @@ impl Grid {
 
 #[cfg(test)]
 mod grid_tests {
-    use super::cuts;
+    use super::{cuts, fallback_pitch};
+
+    fn edge_profile(pitch: f64, midpoint_strength: f64, drift: bool) -> Vec<f64> {
+        let mut profile = vec![2.0; 420];
+        for n in 1..(400.0 / pitch) as usize {
+            // Shift phase between strips, like an AI image with local drift.
+            let shift = if drift && n > 18 { 2.0 } else { 0.0 };
+            let edge = (n as f64 * pitch + shift).round() as usize;
+            profile[edge] += 100.0;
+            profile[edge - 1] += 16.0;
+            profile[edge + 1] += 16.0;
+            let middle = (n as f64 * pitch + pitch * 0.5 + shift).round() as usize;
+            profile[middle] += midpoint_strength;
+        }
+        profile
+    }
+
+    #[test]
+    fn keeps_the_detected_pitch_when_midpoints_are_only_faint_texture() {
+        let profile = edge_profile(10.0, 12.0, true);
+        assert_eq!(fallback_pitch(&profile, &profile, 10.0), 10.0);
+    }
+
+    #[test]
+    fn splits_a_multiple_when_both_axes_have_repeated_half_size_edges() {
+        let profile = edge_profile(10.0, 85.0, true);
+        assert_eq!(fallback_pitch(&profile, &profile, 10.0), 5.0);
+    }
+
+    #[test]
+    fn one_axis_or_a_single_local_detail_cannot_force_a_finer_square_grid() {
+        let coarse = edge_profile(10.0, 0.0, false);
+        let fine = edge_profile(10.0, 100.0, false);
+        assert_eq!(fallback_pitch(&coarse, &fine, 10.0), 10.0);
+        let mut detail = coarse.clone();
+        for edge in (105..145).step_by(10) {
+            detail[edge] += 100.0;
+        }
+        assert_eq!(fallback_pitch(&detail, &detail, 10.0), 10.0);
+    }
+
+    #[test]
+    fn a_diffuse_gradient_does_not_support_subdivision() {
+        let profile: Vec<_> = (0..420).map(|i| 10.0 + (i as f64 / 70.0).sin()).collect();
+        assert_eq!(fallback_pitch(&profile, &profile, 10.0), 10.0);
+    }
 
     #[test]
     fn fixed_origin_does_not_accumulate_edge_shifts() {
