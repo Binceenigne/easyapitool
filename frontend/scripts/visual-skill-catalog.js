@@ -157,7 +157,11 @@ const IMAGE_VISUAL_SKILLS = [
         }
       }
     ],
-    "source": "https://github.com/Zeejay0/gathered-scenes-zine-skill"
+    "source": "https://github.com/Zeejay0/gathered-scenes-zine-skill",
+    "tags": [
+      "design",
+      "photography"
+    ]
   },
   {
     "id": "mono-print",
@@ -467,7 +471,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/yanliudesign/mono-color-skill"
+    "source": "https://github.com/yanliudesign/mono-color-skill",
+    "tags": [
+      "illustration",
+      "design"
+    ]
   },
   {
     "id": "stamp",
@@ -539,7 +547,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/Dlcccc71913/skill-make-photo-stamp-archive"
+    "source": "https://github.com/Dlcccc71913/skill-make-photo-stamp-archive",
+    "tags": [
+      "illustration",
+      "design"
+    ]
   },
   {
     "id": "photo-abstract",
@@ -687,7 +699,11 @@ const IMAGE_VISUAL_SKILLS = [
         }
       }
     ],
-    "source": "https://github.com/ZzzLc0405/photo-abstract-editorial"
+    "source": "https://github.com/ZzzLc0405/photo-abstract-editorial",
+    "tags": [
+      "photography",
+      "design"
+    ]
   },
   {
     "id": "imagebook",
@@ -874,7 +890,11 @@ const IMAGE_VISUAL_SKILLS = [
       }
     ],
     "source": "https://github.com/AlbertAZ1992/albert-imagebook",
-    "cover": "imagebook-11.webp"
+    "cover": "imagebook-11.webp",
+    "tags": [
+      "photography",
+      "design"
+    ]
   },
   {
     "id": "fruit-doodle",
@@ -930,7 +950,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/Hchen1218/heytea-style"
+    "source": "https://github.com/Hchen1218/heytea-style",
+    "tags": [
+      "illustration",
+      "design"
+    ]
   },
   {
     "id": "crt",
@@ -1140,7 +1164,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/TaiT-tt/tait-crt-interface-skill"
+    "source": "https://github.com/TaiT-tt/tait-crt-interface-skill",
+    "tags": [
+      "illustration",
+      "games"
+    ]
   },
   {
     "id": "americana",
@@ -1297,7 +1325,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/shirleylana/cinematic-americana-design-skill"
+    "source": "https://github.com/shirleylana/cinematic-americana-design-skill",
+    "tags": [
+      "photography",
+      "illustration"
+    ]
   },
   {
     "id": "restaged",
@@ -1423,7 +1455,10 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/traveler0621/reality-restaged"
+    "source": "https://github.com/traveler0621/reality-restaged",
+    "tags": [
+      "photography"
+    ]
   },
   {
     "id": "culture",
@@ -1503,7 +1538,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/op7418/guizang-yingzao-skill"
+    "source": "https://github.com/op7418/guizang-yingzao-skill",
+    "tags": [
+      "photography",
+      "design"
+    ]
   },
   {
     "id": "editorial",
@@ -1575,7 +1614,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/Niall-Young/openai-cover-skill"
+    "source": "https://github.com/Niall-Young/openai-cover-skill",
+    "tags": [
+      "illustration",
+      "design"
+    ]
   },
   {
     "id": "phosphor",
@@ -1773,7 +1816,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/fihaaade/skills/tree/main/phosphor-relay-style"
+    "source": "https://github.com/fihaaade/skills/tree/main/phosphor-relay-style",
+    "tags": [
+      "illustration",
+      "design"
+    ]
   },
   {
     "id": "pop",
@@ -1833,7 +1880,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/2998980-hue/surreal-pop-collage"
+    "source": "https://github.com/2998980-hue/surreal-pop-collage",
+    "tags": [
+      "illustration",
+      "design"
+    ]
   },
   {
     "id": "cinema",
@@ -2140,7 +2191,10 @@ const IMAGE_VISUAL_SKILLS = [
       }
     ],
     "source": "https://github.com/VaneAi888/vane-gpt-image-skills",
-    "agent": "把选中的海报版式和用户给出的主题、标题、角色及参考图转为一套连贯的视觉方案。为人物、场景和文字分配清楚的层级。"
+    "agent": "把选中的海报版式和用户给出的主题、标题、角色及参考图转为一套连贯的视觉方案。为人物、场景和文字分配清楚的层级。",
+    "tags": [
+      "photography"
+    ]
   },
   {
     "id": "candid",
@@ -2188,7 +2242,10 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://github.com/ych-chen/awesome-gpt-image-2-prompts"
+    "source": "https://github.com/ych-chen/awesome-gpt-image-2-prompts",
+    "tags": [
+      "photography"
+    ]
   },
   {
     "id": "realism",
@@ -2242,7 +2299,10 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://apiko.app/zh/gpt-image-2-prompts"
+    "source": "https://apiko.app/zh/gpt-image-2-prompts",
+    "tags": [
+      "photography"
+    ]
   },
   {
     "id": "ccd",
@@ -2283,6 +2343,9 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "photography"
     ]
   },
   {
@@ -2325,7 +2388,10 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "source": "https://vanetools.com/prompts/luxury-anime-editorial-poster"
+    "source": "https://vanetools.com/prompts/luxury-anime-editorial-poster",
+    "tags": [
+      "illustration"
+    ]
   },
   {
     "id": "type-anime",
@@ -2366,6 +2432,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "illustration",
+      "design"
     ]
   },
   {
@@ -2407,6 +2477,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "illustration",
+      "design"
     ]
   },
   {
@@ -2492,6 +2566,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "illustration",
+      "games"
     ]
   },
   {
@@ -2557,6 +2635,9 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "games"
     ]
   },
   {
@@ -2657,6 +2738,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "games",
+      "spaces"
     ]
   },
   {
@@ -2840,6 +2925,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "photography",
+      "spaces"
     ]
   },
   {
@@ -2928,6 +3017,9 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "photography"
     ]
   },
   {
@@ -3046,6 +3138,9 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "photography"
     ]
   },
   {
@@ -3183,6 +3278,9 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "design"
     ]
   },
   {
@@ -3247,6 +3345,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "design",
+      "commerce"
     ]
   },
   {
@@ -3611,6 +3713,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "commerce",
+      "design"
     ]
   },
   {
@@ -3675,6 +3781,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "photography",
+      "commerce"
     ]
   },
   {
@@ -4170,6 +4280,11 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "illustration",
+      "design",
+      "commerce"
     ]
   },
   {
@@ -4269,6 +4384,9 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "engineering"
     ]
   },
   {
@@ -4314,6 +4432,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "engineering",
+      "illustration"
     ]
   },
   {
@@ -4373,6 +4495,10 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "engineering",
+      "commerce"
     ]
   },
   {
@@ -4445,6 +4571,11 @@ const IMAGE_VISUAL_SKILLS = [
           }
         ]
       }
+    ],
+    "tags": [
+      "engineering",
+      "illustration",
+      "commerce"
     ]
   },
   {
@@ -5439,7 +5570,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "agent": "先整理用户资料中的对象、结构和术语，再规划所选图解的阅读路径；必要时检索资料核对关系，把不确定的内容作为示意处理。"
+    "agent": "先整理用户资料中的对象、结构和术语，再规划所选图解的阅读路径；必要时检索资料核对关系，把不确定的内容作为示意处理。",
+    "tags": [
+      "engineering",
+      "illustration"
+    ]
   },
   {
     "id": "product-engineering",
@@ -5485,7 +5620,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "agent": "先从工业设计角度梳理外形、使用方式与交互位置，再从机械结构角度检查部件、连接与装配关系，汇总为所选类型的产品视觉方案。"
+    "agent": "先从工业设计角度梳理外形、使用方式与交互位置，再从机械结构角度检查部件、连接与装配关系，汇总为所选类型的产品视觉方案。",
+    "tags": [
+      "engineering",
+      "commerce"
+    ]
   },
   {
     "id": "architectural-visualization",
@@ -5600,7 +5739,11 @@ const IMAGE_VISUAL_SKILLS = [
       }
     ],
     "agent": "先查看用户提供的草图、模型、平面或文字，识别应保留的体量、比例和位置关系，再规划当前表现路径的镜头、材质、图层与阅读顺序。",
-    "edit": true
+    "edit": true,
+    "tags": [
+      "spaces",
+      "engineering"
+    ]
   },
   {
     "id": "render-planning",
@@ -5646,6 +5789,11 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ],
-    "agent": "围绕用户主题依次规划形体、镜头、材质和光照，依据参考图检查可见的比例、连接和接触关系，形成单张效果图或分镜的生图方案。"
+    "agent": "围绕用户主题依次规划形体、镜头、材质和光照，依据参考图检查可见的比例、连接和接触关系，形成单张效果图或分镜的生图方案。",
+    "tags": [
+      "illustration",
+      "commerce",
+      "spaces"
+    ]
   }
 ];
