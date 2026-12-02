@@ -4171,5 +4171,1481 @@ const IMAGE_VISUAL_SKILLS = [
         ]
       }
     ]
+  },
+  {
+    "id": "engineering-blueprint",
+    "name": "工程蓝图",
+    "title": "工程蓝图",
+    "summary": "流程、三视图、爆炸与剖面图，可叠加纸张和印刷质感。",
+    "prompt": "将用户主题组织成工程图纸风格插画，区分轮廓线、尺寸线、中心线和隐藏线，合理安排引线、编号和标题栏；标注内容依据用户提供的信息。",
+    "cover": "effects/engineering-blueprint-topology.webp",
+    "source": "https://github.com/FANzR-arch/Phil-design-skills/tree/main/engineering-blueprint-sheet",
+    "steps": [
+      {
+        "id": "drawing",
+        "name": "图面模式",
+        "choices": [
+          {
+            "id": "topology",
+            "name": "流程拓扑",
+            "prompt": "用设备节点、方向箭头与连接端口表达系统流程，标清分支、汇合和介质流向。",
+            "summary": "用设备节点、方向箭头与连接端口表达系统流程，标清分支、汇合和介质流向。",
+            "cover": "effects/engineering-blueprint-topology.webp"
+          },
+          {
+            "id": "orthographic",
+            "name": "正投三视",
+            "prompt": "将同一产品组织为对齐的正视、侧视和俯视，区分轮廓、中心线、隐藏线与尺寸线。",
+            "summary": "将同一产品组织为对齐的正视、侧视和俯视，区分轮廓、中心线、隐藏线与尺寸线。",
+            "cover": "effects/engineering-blueprint-orthographic.webp"
+          },
+          {
+            "id": "exploded",
+            "name": "装配爆炸",
+            "prompt": "沿清楚的装配轴分离部件，使用引线编号与零件表对应各层结构。",
+            "summary": "沿清楚的装配轴分离部件，使用引线编号与零件表对应各层结构。",
+            "cover": "effects/engineering-blueprint-exploded.webp"
+          },
+          {
+            "id": "section",
+            "name": "详图剖面",
+            "prompt": "用剖切符号和剖面线解释内部关系，并为关键位置安排局部放大详图。",
+            "summary": "用剖切符号和剖面线解释内部关系，并为关键位置安排局部放大详图。",
+            "cover": "effects/engineering-blueprint-section.webp"
+          }
+        ]
+      },
+      {
+        "id": "paper",
+        "name": "纸张风格",
+        "choices": [
+          {
+            "id": "cyanotype",
+            "name": "经典晒图",
+            "prompt": "深普鲁士蓝纸底与白色技术线，强调传统晒图的清楚对比。",
+            "summary": "深普鲁士蓝纸底与白色技术线，强调传统晒图的清楚对比。",
+            "cover": "effects/engineering-paper-cyanotype.webp"
+          },
+          {
+            "id": "whiteprint",
+            "name": "现代白图",
+            "prompt": "白色或浅米色图纸配靛蓝技术线，适合标注较多的现代工程示意。",
+            "summary": "白色或浅米色图纸配靛蓝技术线，适合标注较多的现代工程示意。",
+            "cover": "effects/engineering-paper-whiteprint.webp"
+          },
+          {
+            "id": "sepia",
+            "name": "历史档案",
+            "prompt": "棕黄色档案纸配深褐线稿，保留尺寸线与图面层级的可读性。",
+            "summary": "棕黄色档案纸配深褐线稿，保留尺寸线与图面层级的可读性。",
+            "cover": "effects/engineering-paper-sepia.webp"
+          }
+        ]
+      },
+      {
+        "id": "texture",
+        "name": "印刷质感",
+        "choices": [
+          {
+            "id": "clean",
+            "name": "干净印刷",
+            "prompt": "细微纸纹与均匀印刷，保持线条和标注锐利。",
+            "summary": "细微纸纹与均匀印刷，保持线条和标注锐利。",
+            "cover": "effects/engineering-print-clean.webp"
+          },
+          {
+            "id": "folded",
+            "name": "折痕纸感",
+            "prompt": "加入轻微墨色变化与折痕，文字和工程线仍保持清晰。",
+            "summary": "加入轻微墨色变化与折痕，文字和工程线仍保持清晰。",
+            "cover": "effects/engineering-print-folded.webp"
+          },
+          {
+            "id": "aged",
+            "name": "陈年批注",
+            "prompt": "旧纸折角、水渍、图钉孔和少量红笔修订，磨损不遮住主要图面。",
+            "summary": "旧纸折角、水渍、图钉孔和少量红笔修订，磨损不遮住主要图面。",
+            "cover": "effects/engineering-print-aged.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "technical-illustration",
+    "name": "技术插画",
+    "title": "技术插画",
+    "summary": "工程网格、极简白底、动态等轴与实验编辑四种视觉体系。",
+    "prompt": "把用户要解释的技术主题转成有明确关系和阅读路径的插画，图中标签沿用用户提供的名称。",
+    "cover": "effects/engineering-tech-blueprint.webp",
+    "source": "https://github.com/Nayuta403/tech-illustration",
+    "steps": [
+      {
+        "id": "style",
+        "name": "视觉体系",
+        "choices": [
+          {
+            "id": "blueprint",
+            "name": "工程网格",
+            "prompt": "使用浅色工程网格、海军蓝线条与橙色强调，将技术概念组织为清楚的模块关系。",
+            "summary": "使用浅色工程网格、海军蓝线条与橙色强调，将技术概念组织为清楚的模块关系。",
+            "cover": "effects/engineering-tech-blueprint.webp"
+          },
+          {
+            "id": "clean",
+            "name": "极简白底",
+            "prompt": "以白底、简洁矢量线稿、克制色彩和充足留白讲清技术结构。",
+            "summary": "以白底、简洁矢量线稿、克制色彩和充足留白讲清技术结构。",
+            "cover": "effects/engineering-tech-clean.webp"
+          },
+          {
+            "id": "dynamic",
+            "name": "动态等轴",
+            "prompt": "在深色背景上安排等轴测结构，用发光能量流表现连接和运行方向。",
+            "summary": "在深色背景上安排等轴测结构，用发光能量流表现连接和运行方向。",
+            "cover": "effects/engineering-tech-dynamic.webp"
+          },
+          {
+            "id": "bold",
+            "name": "实验编辑",
+            "prompt": "用大字号、强烈版式层级和实验性图形组织技术主题，保留关键结构的可读性。",
+            "summary": "用大字号、强烈版式层级和实验性图形组织技术主题，保留关键结构的可读性。",
+            "cover": "effects/engineering-tech-bold.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mechanical-technical",
+    "name": "机械解构",
+    "title": "机械解构",
+    "summary": "高精度材质与分层标注，提供腕表、火箭、键盘、动力总成和手机结构范例。",
+    "prompt": "用清楚的部件分层、真实感材质和简洁技术引线展示结构，标注参数依照用户资料，画面用于技术视觉表达。",
+    "cover": "effects/engineering-mechanical-custom.webp",
+    "source": "https://github.com/wuyoscar/GPT-Image2-Skill/blob/main/skills/gpt-image/references/gallery-technical-illustration.md",
+    "steps": [
+      {
+        "id": "subject",
+        "name": "结构范例",
+        "choices": [
+          {
+            "id": "custom",
+            "name": "随主题",
+            "prompt": "根据用户主题展示部件层次、装配关系或内部构造，以材质区分零件。",
+            "summary": "根据用户主题展示部件层次、装配关系或内部构造，以材质区分零件。",
+            "cover": "effects/engineering-mechanical-custom.webp"
+          },
+          {
+            "id": "watch",
+            "name": "腕表分解",
+            "prompt": "以用户描述的机械腕表为主体，依次展示镜面、表盘、指针、机芯、擒纵机构、表壳及表带。",
+            "summary": "以用户描述的机械腕表为主体，依次展示镜面、表盘、指针、机芯、擒纵机构、表壳及表带。",
+            "cover": "effects/engineering-mechanical-watch.webp"
+          },
+          {
+            "id": "rocket",
+            "name": "火箭剖面",
+            "prompt": "将用户描述的运载火箭组织为纵向剖面，清楚呈现载荷、贮箱、级间结构与发动机。",
+            "summary": "将用户描述的运载火箭组织为纵向剖面，清楚呈现载荷、贮箱、级间结构与发动机。",
+            "cover": "effects/engineering-mechanical-rocket.webp"
+          },
+          {
+            "id": "keyboard",
+            "name": "键盘装配",
+            "prompt": "分离键帽、轴体、定位板、电路板、缓冲层与外壳，保持各层对位关系。",
+            "summary": "分离键帽、轴体、定位板、电路板、缓冲层与外壳，保持各层对位关系。",
+            "cover": "effects/engineering-mechanical-keyboard.webp"
+          },
+          {
+            "id": "powertrain",
+            "name": "动力透视",
+            "prompt": "通过半透明车身和清楚引线说明动力、传动、冷却和能量连接关系。",
+            "summary": "通过半透明车身和清楚引线说明动力、传动、冷却和能量连接关系。",
+            "cover": "effects/engineering-mechanical-powertrain.webp"
+          },
+          {
+            "id": "phone",
+            "name": "手机分层",
+            "prompt": "分层呈现用户描述手机的玻璃、显示屏、中框、电池、相机、主板和后盖。",
+            "summary": "分层呈现用户描述手机的玻璃、显示屏、中框、电池、相机、主板和后盖。",
+            "cover": "effects/engineering-mechanical-phone.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "industrial-sketch",
+    "name": "工业手稿",
+    "title": "工业手稿",
+    "summary": "外观概念、结构详图、设计演进与操作说明，可选择铅笔、淡彩或线描。",
+    "prompt": "将用户主题画成清爽的工业设计手稿，以精细深灰线稿、留白和轻量工程标注组织画面，保持系列作品的设计语言一致。",
+    "cover": "effects/engineering-sketch-concept.webp",
+    "source": "https://github.com/chujianyun/awesome-gpt-image2-ppt-skills/tree/main/engineering-sketch-illustration",
+    "steps": [
+      {
+        "id": "drawing",
+        "name": "手稿内容",
+        "choices": [
+          {
+            "id": "concept",
+            "name": "外观概念",
+            "prompt": "用主视角与少量辅助角度表现产品外形、握持和使用位置。",
+            "summary": "用主视角与少量辅助角度表现产品外形、握持和使用位置。",
+            "cover": "effects/engineering-sketch-concept.webp"
+          },
+          {
+            "id": "detail",
+            "name": "结构详图",
+            "prompt": "以主图、局部放大和简短手写标注解释产品关键结构。",
+            "summary": "以主图、局部放大和简短手写标注解释产品关键结构。",
+            "cover": "effects/engineering-sketch-detail.webp"
+          },
+          {
+            "id": "evolution",
+            "name": "设计演进",
+            "prompt": "用一组相互关联的草图表现产品形体和交互的演变，突出变化点。",
+            "summary": "用一组相互关联的草图表现产品形体和交互的演变，突出变化点。",
+            "cover": "effects/engineering-sketch-evolution.webp"
+          },
+          {
+            "id": "explanation",
+            "name": "技术说明",
+            "prompt": "把产品功能或操作步骤转成有编号和引线的工程手稿说明图。",
+            "summary": "把产品功能或操作步骤转成有编号和引线的工程手稿说明图。",
+            "cover": "effects/engineering-sketch-explanation.webp"
+          }
+        ]
+      },
+      {
+        "id": "medium",
+        "name": "绘图媒介",
+        "choices": [
+          {
+            "id": "pencil",
+            "name": "精细铅笔",
+            "prompt": "以细灰铅笔、辅助构造线与轻微手绘笔触表达设计。",
+            "summary": "以细灰铅笔、辅助构造线与轻微手绘笔触表达设计。",
+            "cover": "effects/engineering-sketch-medium-pencil.webp"
+          },
+          {
+            "id": "marker",
+            "name": "淡彩马克",
+            "prompt": "以精细深灰线稿为主体，用少量淡蓝、淡绿或淡橙马克色强调形体。",
+            "summary": "以精细深灰线稿为主体，用少量淡蓝、淡绿或淡橙马克色强调形体。",
+            "cover": "effects/engineering-sketch-medium-marker.webp"
+          },
+          {
+            "id": "line",
+            "name": "工程线描",
+            "prompt": "用清爽细线和轻量标注表现结构，重点保持轮廓和关系清楚。",
+            "summary": "用清爽细线和轻量标注表现结构，重点保持轮廓和关系清楚。",
+            "cover": "effects/engineering-sketch-medium-line.webp"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "stem-illustration",
+    "name": "科研示意",
+    "title": "科研示意",
+    "summary": "八类学科方向、24 种图解方式和四种视觉风格，按学科显示相关选项。",
+    "prompt": "围绕用户资料中的对象、术语和关系组织科研或教学示意图，保持方向、图例与标签一致；定量内容依照用户给定的数据。",
+    "cover": "effects/engineering-stem-domain-biology.webp",
+    "source": "https://github.com/liangdabiao/stem-illustration-skill",
+    "steps": [
+      {
+        "id": "discipline",
+        "name": "学科方向",
+        "choices": [
+          {
+            "id": "biology",
+            "name": "生命科学",
+            "prompt": "按生物结构层级表达细胞、分子和机制关系，保持术语一致。",
+            "summary": "按生物结构层级表达细胞、分子和机制关系，保持术语一致。",
+            "cover": "effects/engineering-stem-domain-biology.webp"
+          },
+          {
+            "id": "medicine",
+            "name": "医学机制",
+            "prompt": "将医学主题组织为清楚的概念机制和解剖关系，说明依据以用户资料为准。",
+            "summary": "将医学主题组织为清楚的概念机制和解剖关系，说明依据以用户资料为准。",
+            "cover": "effects/engineering-stem-domain-medicine.webp"
+          },
+          {
+            "id": "chemistry",
+            "name": "化学结构",
+            "prompt": "围绕用户指定的分子、反应或材料组织结构与过程示意。",
+            "summary": "围绕用户指定的分子、反应或材料组织结构与过程示意。",
+            "cover": "effects/engineering-stem-domain-chemistry.webp"
+          },
+          {
+            "id": "physics",
+            "name": "物理实验",
+            "prompt": "清楚表现实验装置、物理量、作用方向和过程关系。",
+            "summary": "清楚表现实验装置、物理量、作用方向和过程关系。",
+            "cover": "effects/engineering-stem-domain-physics.webp"
+          },
+          {
+            "id": "engineering",
+            "name": "机械工程",
+            "prompt": "突出部件结构、传动方向、装配次序与功能关系。",
+            "summary": "突出部件结构、传动方向、装配次序与功能关系。",
+            "cover": "effects/engineering-stem-domain-engineering.webp"
+          },
+          {
+            "id": "mathematics",
+            "name": "数学概念",
+            "prompt": "用清楚的几何关系和分区解释数学概念，图中文字和数值依照用户资料。",
+            "summary": "用清楚的几何关系和分区解释数学概念，图中文字和数值依照用户资料。",
+            "cover": "effects/engineering-stem-domain-mathematics.webp"
+          },
+          {
+            "id": "electronics",
+            "name": "电子电路",
+            "prompt": "通过器件、连线和信号方向解释电子电路或电路板结构。",
+            "summary": "通过器件、连线和信号方向解释电子电路或电路板结构。",
+            "cover": "effects/engineering-stem-domain-electronics.webp"
+          },
+          {
+            "id": "architecture",
+            "name": "技术架构",
+            "prompt": "将模块、数据流、接口和层级关系组织成可读的技术架构图。",
+            "summary": "将模块、数据流、接口和层级关系组织成可读的技术架构图。",
+            "cover": "effects/engineering-stem-domain-architecture.webp"
+          }
+        ]
+      },
+      {
+        "id": "diagram-biology",
+        "name": "图解方式",
+        "when": {
+          "discipline": [
+            "biology"
+          ]
+        },
+        "choices": [
+          {
+            "id": "signaling-pathway",
+            "name": "信号通路",
+            "prompt": "以有方向的节点和箭头表达级联、分支与汇合，清楚区分激活和抑制。",
+            "summary": "以有方向的节点和箭头表达级联、分支与汇合，清楚区分激活和抑制。",
+            "cover": "effects/engineering-stem-scene-signaling-pathway.webp"
+          },
+          {
+            "id": "experimental-workflow",
+            "name": "实验流程",
+            "prompt": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "summary": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "cover": "effects/engineering-stem-scene-experimental-workflow.webp"
+          },
+          {
+            "id": "cell-structure",
+            "name": "结构标注",
+            "prompt": "用清楚的整体形态、局部结构和引线标注解释组成。",
+            "summary": "用清楚的整体形态、局部结构和引线标注解释组成。",
+            "cover": "effects/engineering-stem-scene-cell-structure.webp"
+          },
+          {
+            "id": "concept-infographic",
+            "name": "概念科普",
+            "prompt": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "summary": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "cover": "effects/engineering-stem-scene-concept-infographic.webp"
+          },
+          {
+            "id": "cross-section",
+            "name": "剖面示意",
+            "prompt": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "summary": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "cover": "effects/engineering-stem-scene-cross-section.webp"
+          },
+          {
+            "id": "hierarchical-tree",
+            "name": "层级分类",
+            "prompt": "从上到下展开分类或组织层级，清楚区分父子关系。",
+            "summary": "从上到下展开分类或组织层级，清楚区分父子关系。",
+            "cover": "effects/engineering-stem-scene-hierarchical-tree.webp"
+          },
+          {
+            "id": "cyclic-flow",
+            "name": "循环过程",
+            "prompt": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "summary": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "cover": "effects/engineering-stem-scene-cyclic-flow.webp"
+          },
+          {
+            "id": "multi-panel-figure",
+            "name": "多图组合",
+            "prompt": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "summary": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "cover": "effects/engineering-stem-scene-multi-panel-figure.webp"
+          },
+          {
+            "id": "plasmid-map",
+            "name": "质粒图谱",
+            "prompt": "围绕环形分子图谱安排片段、方向和功能标注，术语依据用户资料。",
+            "summary": "围绕环形分子图谱安排片段、方向和功能标注，术语依据用户资料。",
+            "cover": "effects/engineering-stem-scene-plasmid-map.webp"
+          },
+          {
+            "id": "graphical-abstract",
+            "name": "图文摘要",
+            "prompt": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "summary": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "cover": "effects/engineering-stem-scene-graphical-abstract.webp"
+          },
+          {
+            "id": "lab-safety",
+            "name": "实验安全",
+            "prompt": "以清楚的器材和操作场景说明用户指定的实验室规范。",
+            "summary": "以清楚的器材和操作场景说明用户指定的实验室规范。",
+            "cover": "effects/engineering-stem-scene-lab-safety.webp"
+          },
+          {
+            "id": "educational-poster",
+            "name": "教学海报",
+            "prompt": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "summary": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "cover": "effects/engineering-stem-scene-educational-poster.webp"
+          },
+          {
+            "id": "step-by-step",
+            "name": "步骤说明",
+            "prompt": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "summary": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "cover": "effects/engineering-stem-scene-step-by-step.webp"
+          },
+          {
+            "id": "bilingual-diagram",
+            "name": "双语标注",
+            "prompt": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "summary": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "cover": "effects/engineering-stem-scene-bilingual-diagram.webp"
+          }
+        ]
+      },
+      {
+        "id": "diagram-medicine",
+        "name": "图解方式",
+        "when": {
+          "discipline": [
+            "medicine"
+          ]
+        },
+        "choices": [
+          {
+            "id": "signaling-pathway",
+            "name": "信号通路",
+            "prompt": "以有方向的节点和箭头表达级联、分支与汇合，清楚区分激活和抑制。",
+            "summary": "以有方向的节点和箭头表达级联、分支与汇合，清楚区分激活和抑制。",
+            "cover": "effects/engineering-stem-scene-signaling-pathway.webp"
+          },
+          {
+            "id": "experimental-workflow",
+            "name": "实验流程",
+            "prompt": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "summary": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "cover": "effects/engineering-stem-scene-experimental-workflow.webp"
+          },
+          {
+            "id": "cell-structure",
+            "name": "结构标注",
+            "prompt": "用清楚的整体形态、局部结构和引线标注解释组成。",
+            "summary": "用清楚的整体形态、局部结构和引线标注解释组成。",
+            "cover": "effects/engineering-stem-scene-cell-structure.webp"
+          },
+          {
+            "id": "academic-poster",
+            "name": "学术海报",
+            "prompt": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "summary": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "cover": "effects/engineering-stem-scene-academic-poster.webp"
+          },
+          {
+            "id": "concept-infographic",
+            "name": "概念科普",
+            "prompt": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "summary": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "cover": "effects/engineering-stem-scene-concept-infographic.webp"
+          },
+          {
+            "id": "comparison-matrix",
+            "name": "对比矩阵",
+            "prompt": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "summary": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "cover": "effects/engineering-stem-scene-comparison-matrix.webp"
+          },
+          {
+            "id": "cross-section",
+            "name": "剖面示意",
+            "prompt": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "summary": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "cover": "effects/engineering-stem-scene-cross-section.webp"
+          },
+          {
+            "id": "multi-panel-figure",
+            "name": "多图组合",
+            "prompt": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "summary": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "cover": "effects/engineering-stem-scene-multi-panel-figure.webp"
+          },
+          {
+            "id": "graphical-abstract",
+            "name": "图文摘要",
+            "prompt": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "summary": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "cover": "effects/engineering-stem-scene-graphical-abstract.webp"
+          },
+          {
+            "id": "lab-safety",
+            "name": "实验安全",
+            "prompt": "以清楚的器材和操作场景说明用户指定的实验室规范。",
+            "summary": "以清楚的器材和操作场景说明用户指定的实验室规范。",
+            "cover": "effects/engineering-stem-scene-lab-safety.webp"
+          },
+          {
+            "id": "educational-poster",
+            "name": "教学海报",
+            "prompt": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "summary": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "cover": "effects/engineering-stem-scene-educational-poster.webp"
+          },
+          {
+            "id": "step-by-step",
+            "name": "步骤说明",
+            "prompt": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "summary": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "cover": "effects/engineering-stem-scene-step-by-step.webp"
+          },
+          {
+            "id": "bilingual-diagram",
+            "name": "双语标注",
+            "prompt": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "summary": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "cover": "effects/engineering-stem-scene-bilingual-diagram.webp"
+          }
+        ]
+      },
+      {
+        "id": "diagram-chemistry",
+        "name": "图解方式",
+        "when": {
+          "discipline": [
+            "chemistry"
+          ]
+        },
+        "choices": [
+          {
+            "id": "experimental-workflow",
+            "name": "实验流程",
+            "prompt": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "summary": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "cover": "effects/engineering-stem-scene-experimental-workflow.webp"
+          },
+          {
+            "id": "data-infographic",
+            "name": "数据图解",
+            "prompt": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "summary": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "cover": "effects/engineering-stem-scene-data-infographic.webp"
+          },
+          {
+            "id": "academic-poster",
+            "name": "学术海报",
+            "prompt": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "summary": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "cover": "effects/engineering-stem-scene-academic-poster.webp"
+          },
+          {
+            "id": "concept-infographic",
+            "name": "概念科普",
+            "prompt": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "summary": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "cover": "effects/engineering-stem-scene-concept-infographic.webp"
+          },
+          {
+            "id": "comparison-matrix",
+            "name": "对比矩阵",
+            "prompt": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "summary": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "cover": "effects/engineering-stem-scene-comparison-matrix.webp"
+          },
+          {
+            "id": "cross-section",
+            "name": "剖面示意",
+            "prompt": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "summary": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "cover": "effects/engineering-stem-scene-cross-section.webp"
+          },
+          {
+            "id": "cyclic-flow",
+            "name": "循环过程",
+            "prompt": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "summary": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "cover": "effects/engineering-stem-scene-cyclic-flow.webp"
+          },
+          {
+            "id": "multi-panel-figure",
+            "name": "多图组合",
+            "prompt": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "summary": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "cover": "effects/engineering-stem-scene-multi-panel-figure.webp"
+          },
+          {
+            "id": "chemistry-structure",
+            "name": "化学机理",
+            "prompt": "按用户指定的化学对象表达结构或过程，保留给定术语、条件和方向。",
+            "summary": "按用户指定的化学对象表达结构或过程，保留给定术语、条件和方向。",
+            "cover": "effects/engineering-stem-scene-chemistry-structure.webp"
+          },
+          {
+            "id": "graphical-abstract",
+            "name": "图文摘要",
+            "prompt": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "summary": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "cover": "effects/engineering-stem-scene-graphical-abstract.webp"
+          },
+          {
+            "id": "lab-safety",
+            "name": "实验安全",
+            "prompt": "以清楚的器材和操作场景说明用户指定的实验室规范。",
+            "summary": "以清楚的器材和操作场景说明用户指定的实验室规范。",
+            "cover": "effects/engineering-stem-scene-lab-safety.webp"
+          },
+          {
+            "id": "educational-poster",
+            "name": "教学海报",
+            "prompt": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "summary": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "cover": "effects/engineering-stem-scene-educational-poster.webp"
+          },
+          {
+            "id": "step-by-step",
+            "name": "步骤说明",
+            "prompt": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "summary": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "cover": "effects/engineering-stem-scene-step-by-step.webp"
+          },
+          {
+            "id": "bilingual-diagram",
+            "name": "双语标注",
+            "prompt": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "summary": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "cover": "effects/engineering-stem-scene-bilingual-diagram.webp"
+          }
+        ]
+      },
+      {
+        "id": "diagram-physics",
+        "name": "图解方式",
+        "when": {
+          "discipline": [
+            "physics"
+          ]
+        },
+        "choices": [
+          {
+            "id": "experimental-workflow",
+            "name": "实验流程",
+            "prompt": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "summary": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "cover": "effects/engineering-stem-scene-experimental-workflow.webp"
+          },
+          {
+            "id": "data-infographic",
+            "name": "数据图解",
+            "prompt": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "summary": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "cover": "effects/engineering-stem-scene-data-infographic.webp"
+          },
+          {
+            "id": "academic-poster",
+            "name": "学术海报",
+            "prompt": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "summary": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "cover": "effects/engineering-stem-scene-academic-poster.webp"
+          },
+          {
+            "id": "concept-infographic",
+            "name": "概念科普",
+            "prompt": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "summary": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "cover": "effects/engineering-stem-scene-concept-infographic.webp"
+          },
+          {
+            "id": "timeline",
+            "name": "科学时间线",
+            "prompt": "以清楚的时间轴组织事件或技术演进，时间和事实沿用用户资料。",
+            "summary": "以清楚的时间轴组织事件或技术演进，时间和事实沿用用户资料。",
+            "cover": "effects/engineering-stem-scene-timeline.webp"
+          },
+          {
+            "id": "comparison-matrix",
+            "name": "对比矩阵",
+            "prompt": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "summary": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "cover": "effects/engineering-stem-scene-comparison-matrix.webp"
+          },
+          {
+            "id": "cross-section",
+            "name": "剖面示意",
+            "prompt": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "summary": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "cover": "effects/engineering-stem-scene-cross-section.webp"
+          },
+          {
+            "id": "multi-panel-figure",
+            "name": "多图组合",
+            "prompt": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "summary": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "cover": "effects/engineering-stem-scene-multi-panel-figure.webp"
+          },
+          {
+            "id": "physics-schematic",
+            "name": "物理原理",
+            "prompt": "用装置示意、矢量箭头和清楚的符号解释物理关系。",
+            "summary": "用装置示意、矢量箭头和清楚的符号解释物理关系。",
+            "cover": "effects/engineering-stem-scene-physics-schematic.webp"
+          },
+          {
+            "id": "graphical-abstract",
+            "name": "图文摘要",
+            "prompt": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "summary": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "cover": "effects/engineering-stem-scene-graphical-abstract.webp"
+          },
+          {
+            "id": "educational-poster",
+            "name": "教学海报",
+            "prompt": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "summary": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "cover": "effects/engineering-stem-scene-educational-poster.webp"
+          },
+          {
+            "id": "step-by-step",
+            "name": "步骤说明",
+            "prompt": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "summary": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "cover": "effects/engineering-stem-scene-step-by-step.webp"
+          },
+          {
+            "id": "bilingual-diagram",
+            "name": "双语标注",
+            "prompt": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "summary": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "cover": "effects/engineering-stem-scene-bilingual-diagram.webp"
+          }
+        ]
+      },
+      {
+        "id": "diagram-engineering",
+        "name": "图解方式",
+        "when": {
+          "discipline": [
+            "engineering"
+          ]
+        },
+        "choices": [
+          {
+            "id": "experimental-workflow",
+            "name": "实验流程",
+            "prompt": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "summary": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "cover": "effects/engineering-stem-scene-experimental-workflow.webp"
+          },
+          {
+            "id": "data-infographic",
+            "name": "数据图解",
+            "prompt": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "summary": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "cover": "effects/engineering-stem-scene-data-infographic.webp"
+          },
+          {
+            "id": "academic-poster",
+            "name": "学术海报",
+            "prompt": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "summary": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "cover": "effects/engineering-stem-scene-academic-poster.webp"
+          },
+          {
+            "id": "concept-infographic",
+            "name": "概念科普",
+            "prompt": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "summary": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "cover": "effects/engineering-stem-scene-concept-infographic.webp"
+          },
+          {
+            "id": "comparison-matrix",
+            "name": "对比矩阵",
+            "prompt": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "summary": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "cover": "effects/engineering-stem-scene-comparison-matrix.webp"
+          },
+          {
+            "id": "cross-section",
+            "name": "剖面示意",
+            "prompt": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "summary": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "cover": "effects/engineering-stem-scene-cross-section.webp"
+          },
+          {
+            "id": "hub-spoke",
+            "name": "中心辐射",
+            "prompt": "以一个核心对象为中心，向外连接功能、组成或影响因素。",
+            "summary": "以一个核心对象为中心，向外连接功能、组成或影响因素。",
+            "cover": "effects/engineering-stem-scene-hub-spoke.webp"
+          },
+          {
+            "id": "hierarchical-tree",
+            "name": "层级分类",
+            "prompt": "从上到下展开分类或组织层级，清楚区分父子关系。",
+            "summary": "从上到下展开分类或组织层级，清楚区分父子关系。",
+            "cover": "effects/engineering-stem-scene-hierarchical-tree.webp"
+          },
+          {
+            "id": "cyclic-flow",
+            "name": "循环过程",
+            "prompt": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "summary": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "cover": "effects/engineering-stem-scene-cyclic-flow.webp"
+          },
+          {
+            "id": "multi-panel-figure",
+            "name": "多图组合",
+            "prompt": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "summary": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "cover": "effects/engineering-stem-scene-multi-panel-figure.webp"
+          },
+          {
+            "id": "machine-mechanism",
+            "name": "机械传动",
+            "prompt": "清楚表现机械组成、运动路径和能量传递，以箭头解释运行过程。",
+            "summary": "清楚表现机械组成、运动路径和能量传递，以箭头解释运行过程。",
+            "cover": "effects/engineering-stem-scene-machine-mechanism.webp"
+          },
+          {
+            "id": "graphical-abstract",
+            "name": "图文摘要",
+            "prompt": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "summary": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "cover": "effects/engineering-stem-scene-graphical-abstract.webp"
+          },
+          {
+            "id": "educational-poster",
+            "name": "教学海报",
+            "prompt": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "summary": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "cover": "effects/engineering-stem-scene-educational-poster.webp"
+          },
+          {
+            "id": "step-by-step",
+            "name": "步骤说明",
+            "prompt": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "summary": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "cover": "effects/engineering-stem-scene-step-by-step.webp"
+          },
+          {
+            "id": "architecture-diagram",
+            "name": "系统架构",
+            "prompt": "用模块、接口与有向连接表达系统边界、数据流或算法流程。",
+            "summary": "用模块、接口与有向连接表达系统边界、数据流或算法流程。",
+            "cover": "effects/engineering-stem-scene-architecture-diagram.webp"
+          },
+          {
+            "id": "bilingual-diagram",
+            "name": "双语标注",
+            "prompt": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "summary": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "cover": "effects/engineering-stem-scene-bilingual-diagram.webp"
+          }
+        ]
+      },
+      {
+        "id": "diagram-mathematics",
+        "name": "图解方式",
+        "when": {
+          "discipline": [
+            "mathematics"
+          ]
+        },
+        "choices": [
+          {
+            "id": "academic-poster",
+            "name": "学术海报",
+            "prompt": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "summary": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "cover": "effects/engineering-stem-scene-academic-poster.webp"
+          },
+          {
+            "id": "concept-infographic",
+            "name": "概念科普",
+            "prompt": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "summary": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "cover": "effects/engineering-stem-scene-concept-infographic.webp"
+          },
+          {
+            "id": "timeline",
+            "name": "科学时间线",
+            "prompt": "以清楚的时间轴组织事件或技术演进，时间和事实沿用用户资料。",
+            "summary": "以清楚的时间轴组织事件或技术演进，时间和事实沿用用户资料。",
+            "cover": "effects/engineering-stem-scene-timeline.webp"
+          },
+          {
+            "id": "comparison-matrix",
+            "name": "对比矩阵",
+            "prompt": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "summary": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "cover": "effects/engineering-stem-scene-comparison-matrix.webp"
+          },
+          {
+            "id": "hub-spoke",
+            "name": "中心辐射",
+            "prompt": "以一个核心对象为中心，向外连接功能、组成或影响因素。",
+            "summary": "以一个核心对象为中心，向外连接功能、组成或影响因素。",
+            "cover": "effects/engineering-stem-scene-hub-spoke.webp"
+          },
+          {
+            "id": "hierarchical-tree",
+            "name": "层级分类",
+            "prompt": "从上到下展开分类或组织层级，清楚区分父子关系。",
+            "summary": "从上到下展开分类或组织层级，清楚区分父子关系。",
+            "cover": "effects/engineering-stem-scene-hierarchical-tree.webp"
+          },
+          {
+            "id": "cyclic-flow",
+            "name": "循环过程",
+            "prompt": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "summary": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "cover": "effects/engineering-stem-scene-cyclic-flow.webp"
+          },
+          {
+            "id": "multi-panel-figure",
+            "name": "多图组合",
+            "prompt": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "summary": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "cover": "effects/engineering-stem-scene-multi-panel-figure.webp"
+          },
+          {
+            "id": "math-concept",
+            "name": "数学关系",
+            "prompt": "用简洁形状、分区和标记说明数学关系与推导思路。",
+            "summary": "用简洁形状、分区和标记说明数学关系与推导思路。",
+            "cover": "effects/engineering-stem-scene-math-concept.webp"
+          },
+          {
+            "id": "graphical-abstract",
+            "name": "图文摘要",
+            "prompt": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "summary": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "cover": "effects/engineering-stem-scene-graphical-abstract.webp"
+          },
+          {
+            "id": "educational-poster",
+            "name": "教学海报",
+            "prompt": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "summary": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "cover": "effects/engineering-stem-scene-educational-poster.webp"
+          },
+          {
+            "id": "step-by-step",
+            "name": "步骤说明",
+            "prompt": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "summary": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "cover": "effects/engineering-stem-scene-step-by-step.webp"
+          },
+          {
+            "id": "bilingual-diagram",
+            "name": "双语标注",
+            "prompt": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "summary": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "cover": "effects/engineering-stem-scene-bilingual-diagram.webp"
+          }
+        ]
+      },
+      {
+        "id": "diagram-electronics",
+        "name": "图解方式",
+        "when": {
+          "discipline": [
+            "electronics"
+          ]
+        },
+        "choices": [
+          {
+            "id": "experimental-workflow",
+            "name": "实验流程",
+            "prompt": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "summary": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "cover": "effects/engineering-stem-scene-experimental-workflow.webp"
+          },
+          {
+            "id": "data-infographic",
+            "name": "数据图解",
+            "prompt": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "summary": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "cover": "effects/engineering-stem-scene-data-infographic.webp"
+          },
+          {
+            "id": "academic-poster",
+            "name": "学术海报",
+            "prompt": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "summary": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "cover": "effects/engineering-stem-scene-academic-poster.webp"
+          },
+          {
+            "id": "concept-infographic",
+            "name": "概念科普",
+            "prompt": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "summary": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "cover": "effects/engineering-stem-scene-concept-infographic.webp"
+          },
+          {
+            "id": "comparison-matrix",
+            "name": "对比矩阵",
+            "prompt": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "summary": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "cover": "effects/engineering-stem-scene-comparison-matrix.webp"
+          },
+          {
+            "id": "cross-section",
+            "name": "剖面示意",
+            "prompt": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "summary": "用剖面层次、颜色和引线解释内部构造及相邻关系。",
+            "cover": "effects/engineering-stem-scene-cross-section.webp"
+          },
+          {
+            "id": "hub-spoke",
+            "name": "中心辐射",
+            "prompt": "以一个核心对象为中心，向外连接功能、组成或影响因素。",
+            "summary": "以一个核心对象为中心，向外连接功能、组成或影响因素。",
+            "cover": "effects/engineering-stem-scene-hub-spoke.webp"
+          },
+          {
+            "id": "cyclic-flow",
+            "name": "循环过程",
+            "prompt": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "summary": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "cover": "effects/engineering-stem-scene-cyclic-flow.webp"
+          },
+          {
+            "id": "multi-panel-figure",
+            "name": "多图组合",
+            "prompt": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "summary": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "cover": "effects/engineering-stem-scene-multi-panel-figure.webp"
+          },
+          {
+            "id": "machine-mechanism",
+            "name": "机械传动",
+            "prompt": "清楚表现机械组成、运动路径和能量传递，以箭头解释运行过程。",
+            "summary": "清楚表现机械组成、运动路径和能量传递，以箭头解释运行过程。",
+            "cover": "effects/engineering-stem-scene-machine-mechanism.webp"
+          },
+          {
+            "id": "physics-schematic",
+            "name": "物理原理",
+            "prompt": "用装置示意、矢量箭头和清楚的符号解释物理关系。",
+            "summary": "用装置示意、矢量箭头和清楚的符号解释物理关系。",
+            "cover": "effects/engineering-stem-scene-physics-schematic.webp"
+          },
+          {
+            "id": "graphical-abstract",
+            "name": "图文摘要",
+            "prompt": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "summary": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "cover": "effects/engineering-stem-scene-graphical-abstract.webp"
+          },
+          {
+            "id": "educational-poster",
+            "name": "教学海报",
+            "prompt": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "summary": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "cover": "effects/engineering-stem-scene-educational-poster.webp"
+          },
+          {
+            "id": "step-by-step",
+            "name": "步骤说明",
+            "prompt": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "summary": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "cover": "effects/engineering-stem-scene-step-by-step.webp"
+          },
+          {
+            "id": "architecture-diagram",
+            "name": "系统架构",
+            "prompt": "用模块、接口与有向连接表达系统边界、数据流或算法流程。",
+            "summary": "用模块、接口与有向连接表达系统边界、数据流或算法流程。",
+            "cover": "effects/engineering-stem-scene-architecture-diagram.webp"
+          },
+          {
+            "id": "bilingual-diagram",
+            "name": "双语标注",
+            "prompt": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "summary": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "cover": "effects/engineering-stem-scene-bilingual-diagram.webp"
+          }
+        ]
+      },
+      {
+        "id": "diagram-architecture",
+        "name": "图解方式",
+        "when": {
+          "discipline": [
+            "architecture"
+          ]
+        },
+        "choices": [
+          {
+            "id": "experimental-workflow",
+            "name": "实验流程",
+            "prompt": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "summary": "按时间或操作顺序组织实验步骤，以编号、器材图标和箭头说明输入与输出。",
+            "cover": "effects/engineering-stem-scene-experimental-workflow.webp"
+          },
+          {
+            "id": "data-infographic",
+            "name": "数据图解",
+            "prompt": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "summary": "依据用户给定的数据组织图解；未给定数值时以关系示意表达主题。",
+            "cover": "effects/engineering-stem-scene-data-infographic.webp"
+          },
+          {
+            "id": "academic-poster",
+            "name": "学术海报",
+            "prompt": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "summary": "以标题、研究问题、方法与结论分区组织学术海报，突出核心示意图。",
+            "cover": "effects/engineering-stem-scene-academic-poster.webp"
+          },
+          {
+            "id": "concept-infographic",
+            "name": "概念科普",
+            "prompt": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "summary": "用图标、短标签和关系线把概念转成易读的科普信息图。",
+            "cover": "effects/engineering-stem-scene-concept-infographic.webp"
+          },
+          {
+            "id": "timeline",
+            "name": "科学时间线",
+            "prompt": "以清楚的时间轴组织事件或技术演进，时间和事实沿用用户资料。",
+            "summary": "以清楚的时间轴组织事件或技术演进，时间和事实沿用用户资料。",
+            "cover": "effects/engineering-stem-scene-timeline.webp"
+          },
+          {
+            "id": "comparison-matrix",
+            "name": "对比矩阵",
+            "prompt": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "summary": "用同一组维度对齐比较对象，保持视觉编码和尺度一致。",
+            "cover": "effects/engineering-stem-scene-comparison-matrix.webp"
+          },
+          {
+            "id": "hub-spoke",
+            "name": "中心辐射",
+            "prompt": "以一个核心对象为中心，向外连接功能、组成或影响因素。",
+            "summary": "以一个核心对象为中心，向外连接功能、组成或影响因素。",
+            "cover": "effects/engineering-stem-scene-hub-spoke.webp"
+          },
+          {
+            "id": "hierarchical-tree",
+            "name": "层级分类",
+            "prompt": "从上到下展开分类或组织层级，清楚区分父子关系。",
+            "summary": "从上到下展开分类或组织层级，清楚区分父子关系。",
+            "cover": "effects/engineering-stem-scene-hierarchical-tree.webp"
+          },
+          {
+            "id": "cyclic-flow",
+            "name": "循环过程",
+            "prompt": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "summary": "用连续的环形路径表达循环步骤，突出起点、方向和反馈。",
+            "cover": "effects/engineering-stem-scene-cyclic-flow.webp"
+          },
+          {
+            "id": "multi-panel-figure",
+            "name": "多图组合",
+            "prompt": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "summary": "将相关子图按阅读顺序排成有编号的组合图，并统一色彩和标注。",
+            "cover": "effects/engineering-stem-scene-multi-panel-figure.webp"
+          },
+          {
+            "id": "graphical-abstract",
+            "name": "图文摘要",
+            "prompt": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "summary": "用一条清楚的视觉叙事连接研究对象、方法和主要结论。",
+            "cover": "effects/engineering-stem-scene-graphical-abstract.webp"
+          },
+          {
+            "id": "educational-poster",
+            "name": "教学海报",
+            "prompt": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "summary": "围绕学习目标组织大图、短说明和关键概念，兼顾层级与可读性。",
+            "cover": "effects/engineering-stem-scene-educational-poster.webp"
+          },
+          {
+            "id": "step-by-step",
+            "name": "步骤说明",
+            "prompt": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "summary": "将操作拆成简洁连续的步骤，保持同一对象和观察方向。",
+            "cover": "effects/engineering-stem-scene-step-by-step.webp"
+          },
+          {
+            "id": "architecture-diagram",
+            "name": "系统架构",
+            "prompt": "用模块、接口与有向连接表达系统边界、数据流或算法流程。",
+            "summary": "用模块、接口与有向连接表达系统边界、数据流或算法流程。",
+            "cover": "effects/engineering-stem-scene-architecture-diagram.webp"
+          },
+          {
+            "id": "bilingual-diagram",
+            "name": "双语标注",
+            "prompt": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "summary": "在同一引线处配对中文与英文名称，保持字号和术语一致。",
+            "cover": "effects/engineering-stem-scene-bilingual-diagram.webp"
+          }
+        ]
+      },
+      {
+        "id": "style",
+        "name": "表现风格",
+        "choices": [
+          {
+            "id": "academic",
+            "name": "学术期刊",
+            "prompt": "使用克制的扁平图形、规范引线和清楚的子图层级呈现学术示意。",
+            "summary": "使用克制的扁平图形、规范引线和清楚的子图层级呈现学术示意。",
+            "cover": "effects/engineering-stem-style-academic.webp"
+          },
+          {
+            "id": "textbook",
+            "name": "教材插画",
+            "prompt": "使用柔和配色、适度立体感和注释框解释结构，兼顾教学可读性。",
+            "summary": "使用柔和配色、适度立体感和注释框解释结构，兼顾教学可读性。",
+            "cover": "effects/engineering-stem-style-textbook.webp"
+          },
+          {
+            "id": "infographic",
+            "name": "科普信息",
+            "prompt": "通过图标和简短标签讲清重点，保持大众科普的直观阅读路径。",
+            "summary": "通过图标和简短标签讲清重点，保持大众科普的直观阅读路径。",
+            "cover": "effects/engineering-stem-style-infographic.webp"
+          },
+          {
+            "id": "render",
+            "name": "立体科研",
+            "prompt": "用柔和三维体积、清楚材质和干净背景增强结构示意的空间感。",
+            "summary": "用柔和三维体积、清楚材质和干净背景增强结构示意的空间感。",
+            "cover": "effects/engineering-stem-style-render.webp"
+          }
+        ]
+      }
+    ],
+    "agent": "先整理用户资料中的对象、结构和术语，再规划所选图解的阅读路径；必要时检索资料核对关系，把不确定的内容作为示意处理。"
+  },
+  {
+    "id": "product-engineering",
+    "name": "产品工程",
+    "title": "产品工程",
+    "summary": "从产品外观与使用体验出发，规划概念、使用场景、装配或剖面效果图。",
+    "prompt": "结合用户给定的用途、外观和结构信息，保持同一产品的形体与交互一致；围绕所选交付方式生成产品工程视觉稿。",
+    "cover": "effects/engineering-product-concept.webp",
+    "source": "https://github.com/michaelboeding/skills/tree/main/skills/product-engineer-agent",
+    "steps": [
+      {
+        "id": "deliverable",
+        "name": "交付方式",
+        "choices": [
+          {
+            "id": "concept",
+            "name": "概念渲染",
+            "prompt": "先明确产品轮廓、交互位置和材质分区，制作清楚的概念产品效果图。",
+            "summary": "先明确产品轮廓、交互位置和材质分区，制作清楚的概念产品效果图。",
+            "cover": "effects/engineering-product-concept.webp"
+          },
+          {
+            "id": "lifestyle",
+            "name": "使用场景",
+            "prompt": "在合适的环境中展示产品的比例、使用方式和人与产品的关系。",
+            "summary": "在合适的环境中展示产品的比例、使用方式和人与产品的关系。",
+            "cover": "effects/engineering-product-lifestyle.webp"
+          },
+          {
+            "id": "exploded",
+            "name": "爆炸装配",
+            "prompt": "清楚展示产品外壳、功能模块、连接和维护关系，按装配次序分层。",
+            "summary": "清楚展示产品外壳、功能模块、连接和维护关系，按装配次序分层。",
+            "cover": "effects/engineering-product-exploded.webp"
+          },
+          {
+            "id": "section",
+            "name": "内部剖面",
+            "prompt": "通过合理的剖切面展示内部机构、工作路径与各部件的空间关系。",
+            "summary": "通过合理的剖切面展示内部机构、工作路径与各部件的空间关系。",
+            "cover": "effects/engineering-product-section.webp"
+          }
+        ]
+      }
+    ],
+    "agent": "先从工业设计角度梳理外形、使用方式与交互位置，再从机械结构角度检查部件、连接与装配关系，汇总为所选类型的产品视觉方案。"
+  },
+  {
+    "id": "architectural-visualization",
+    "name": "建筑表现",
+    "title": "建筑表现",
+    "summary": "草图、白模、平面与方案的十二种表现路径，适合建筑、景观和室内设计。",
+    "prompt": "以用户方案为依据，保留参考图的主要几何、比例与空间逻辑，按所选路径形成清楚的建筑表现图；未提供参考图时根据文字完成概念方案。",
+    "cover": "effects/engineering-architecture-sketch-render.webp",
+    "source": "https://github.com/linlhf/gptimage-design-prompts",
+    "steps": [
+      {
+        "id": "workflow",
+        "name": "表现路径",
+        "choices": [
+          {
+            "id": "sketch-render",
+            "name": "草图渲染",
+            "prompt": "依据参考草图保留主体体量、立面节奏、空间关系和观察角度，补足材质与环境。",
+            "summary": "依据参考草图保留主体体量、立面节奏、空间关系和观察角度，补足材质与环境。",
+            "cover": "effects/engineering-architecture-sketch-render.webp",
+            "edit": true
+          },
+          {
+            "id": "model-material",
+            "name": "白模材质",
+            "prompt": "依据白模或模型截图保留建筑形体和镜头，为材质、光照和环境做完整表现。",
+            "summary": "依据白模或模型截图保留建筑形体和镜头，为材质、光照和环境做完整表现。",
+            "cover": "effects/engineering-architecture-model-material.webp",
+            "edit": true
+          },
+          {
+            "id": "landscape-plan",
+            "name": "彩色总平",
+            "prompt": "以俯视图表达景观与场地，保留路径、边界、树木、水体和建筑位置。",
+            "summary": "以俯视图表达景观与场地，保留路径、边界、树木、水体和建筑位置。",
+            "cover": "effects/engineering-architecture-landscape-plan.webp",
+            "edit": true
+          },
+          {
+            "id": "cad-plan",
+            "name": "平面线稿",
+            "prompt": "将参考平面整理为清楚的 CAD 风格线稿，区分墙体、门窗、家具与尺寸层级。",
+            "summary": "将参考平面整理为清楚的 CAD 风格线稿，区分墙体、门窗、家具与尺寸层级。",
+            "cover": "effects/engineering-architecture-cad-plan.webp",
+            "edit": true
+          },
+          {
+            "id": "axonometric",
+            "name": "建筑轴测",
+            "prompt": "以约 60 度轴测视角组织建筑和场地，保留体量关系与层级。",
+            "summary": "以约 60 度轴测视角组织建筑和场地，保留体量关系与层级。",
+            "cover": "effects/engineering-architecture-axonometric.webp",
+            "edit": true
+          },
+          {
+            "id": "perspective",
+            "name": "平面透视",
+            "prompt": "依据平面布局建立人眼视角，说明空间、开口、流线和场地关系。",
+            "summary": "依据平面布局建立人眼视角，说明空间、开口、流线和场地关系。",
+            "cover": "effects/engineering-architecture-perspective.webp",
+            "edit": true
+          },
+          {
+            "id": "birdseye",
+            "name": "鸟瞰渲染",
+            "prompt": "依据平面布局建立鸟瞰场景，保留建筑轮廓、道路网络与景观分区。",
+            "summary": "依据平面布局建立鸟瞰场景，保留建筑轮廓、道路网络与景观分区。",
+            "cover": "effects/engineering-architecture-birdseye.webp",
+            "edit": true
+          },
+          {
+            "id": "interior",
+            "name": "室内空间",
+            "prompt": "依据室内平面或参考图组织空间尺度、家具、开口、材质和灯光。",
+            "summary": "依据室内平面或参考图组织空间尺度、家具、开口、材质和灯光。",
+            "cover": "effects/engineering-architecture-interior.webp",
+            "edit": true
+          },
+          {
+            "id": "function",
+            "name": "功能分析",
+            "prompt": "用统一色彩和清楚图例说明建筑功能、空间联系及交通流线。",
+            "summary": "用统一色彩和清楚图例说明建筑功能、空间联系及交通流线。",
+            "cover": "effects/engineering-architecture-function.webp",
+            "edit": true
+          },
+          {
+            "id": "massing",
+            "name": "体量演变",
+            "prompt": "用连续但对齐的体量步骤说明切削、围合、开口或叠加的设计逻辑。",
+            "summary": "用连续但对齐的体量步骤说明切削、围合、开口或叠加的设计逻辑。",
+            "cover": "effects/engineering-architecture-massing.webp",
+            "edit": true
+          },
+          {
+            "id": "section",
+            "name": "剖面分析",
+            "prompt": "以清楚剖切线解释建筑内部空间、结构和竖向关系，并区分被切实体。",
+            "summary": "以清楚剖切线解释建筑内部空间、结构和竖向关系，并区分被切实体。",
+            "cover": "effects/engineering-architecture-section.webp",
+            "edit": true
+          },
+          {
+            "id": "board",
+            "name": "竞赛展板",
+            "prompt": "将方案主图、平面、剖面和分析图组织为统一层级的建筑竞赛展板。",
+            "summary": "将方案主图、平面、剖面和分析图组织为统一层级的建筑竞赛展板。",
+            "cover": "effects/engineering-architecture-board.webp",
+            "edit": true
+          }
+        ]
+      }
+    ],
+    "agent": "先查看用户提供的草图、模型、平面或文字，识别应保留的体量、比例和位置关系，再规划当前表现路径的镜头、材质、图层与阅读顺序。",
+    "edit": true
+  },
+  {
+    "id": "render-planning",
+    "name": "三维渲染",
+    "title": "三维渲染",
+    "summary": "由 Agent 规划形体、相机、材质和光照，生成三维渲染风格效果图或分镜。",
+    "prompt": "以清楚形体、合理材质尺度和连贯光照构成三维渲染风格画面，优先检查镜头中的轮廓、接触、反射与阴影关系。",
+    "cover": "effects/engineering-render-studio.webp",
+    "source": "https://github.com/per-simmons/blender-production",
+    "steps": [
+      {
+        "id": "scene",
+        "name": "渲染方向",
+        "choices": [
+          {
+            "id": "studio",
+            "name": "静物棚拍",
+            "prompt": "规划物体轮廓、相机、柔光与接触阴影，以真实感材质完成单张三维风格效果图。",
+            "summary": "规划物体轮廓、相机、柔光与接触阴影，以真实感材质完成单张三维风格效果图。",
+            "cover": "effects/engineering-render-studio.webp"
+          },
+          {
+            "id": "materials",
+            "name": "材质光照",
+            "prompt": "围绕材质尺度、粗糙度、反射和光照关系，清楚表现表面细节与形体。",
+            "summary": "围绕材质尺度、粗糙度、反射和光照关系，清楚表现表面细节与形体。",
+            "cover": "effects/engineering-render-materials.webp"
+          },
+          {
+            "id": "structure",
+            "name": "结构可视",
+            "prompt": "以清楚的镜头和部件层次表现三维空间结构、厚度、连接和局部细节。",
+            "summary": "以清楚的镜头和部件层次表现三维空间结构、厚度、连接和局部细节。",
+            "cover": "effects/engineering-render-structure.webp"
+          },
+          {
+            "id": "storyboard",
+            "name": "动画分镜",
+            "prompt": "用连续关键画面规划相机运动或结构变化，在一张分镜图中保持对象和光照一致。",
+            "summary": "用连续关键画面规划相机运动或结构变化，在一张分镜图中保持对象和光照一致。",
+            "cover": "effects/engineering-render-storyboard.webp"
+          }
+        ]
+      }
+    ],
+    "agent": "围绕用户主题依次规划形体、镜头、材质和光照，依据参考图检查可见的比例、连接和接触关系，形成单张效果图或分镜的生图方案。"
   }
 ];
