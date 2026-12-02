@@ -2,6 +2,12 @@ const imageVisualSkills = (() => {
     const catalog = new Map(IMAGE_VISUAL_SKILLS.map(skill => [skill.id, skill]));
     const selected = new Map();
     const assets = 'assets/visual-skills/';
+    const categories = [
+        ['all', '全部'], ['photography', '写实摄影'], ['illustration', '插画创作'],
+        ['design', '平面设计'], ['commerce', '电商产品'], ['engineering', '工程制图'],
+        ['games', '游戏像素'], ['spaces', '建筑空间']
+    ];
+    const categoryStorageKey = 'mirra.visualSkills.category.v1';
     const motionEase = 'cubic-bezier(0.22, 1, 0.36, 1)';
     const closedFrame = { opacity: 0, transform: 'translateY(6px) scale(.99)' };
     const openFrame = { opacity: 1, transform: 'translateY(0) scale(1)' };
@@ -11,8 +17,93 @@ const imageVisualSkills = (() => {
     let gridMotion = null;
     let outgoingGrid = null;
     let availability = null;
+    let category = readCategory();
+    let categoryFrame = 0;
     let root;
     let grid;
+
+    function readCategory() {
+        try {
+            const stored = localStorage.getItem(categoryStorageKey);
+            return categories.some(([id]) => id === stored) ? stored : 'all';
+        } catch { return 'all'; }
+    }
+
+    function skillsForCategory(id) {
+        return id === 'all' ? IMAGE_VISUAL_SKILLS : IMAGE_VISUAL_SKILLS.filter(skill => skill.tags?.includes(id));
+    }
+
+    function updateCategoryOverflow() {
+        const bar = document.getElementById('imageSkillCategories');
+        bar.classList.toggle('has-before', bar.scrollLeft > 1);
+        bar.classList.toggle('has-after', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1);
+    }
+
+    function updateCategoryIndicator(reveal = false) {
+        const tabs = document.getElementById('imageSkillTabs');
+        const bar = document.getElementById('imageSkillCategories');
+        const active = tabs.querySelector('[aria-selected="true"]');
+        if (!active || bar.hidden || root.hidden) return;
+        tabs.style.setProperty('--skill-tab-x', `${active.offsetLeft}px`);
+        tabs.style.setProperty('--skill-tab-width', `${active.offsetWidth}px`);
+        if (reveal) {
+            const start = active.offsetLeft - 6;
+            const end = active.offsetLeft + active.offsetWidth + 6 - bar.clientWidth;
+            const left = Math.max(0, start < bar.scrollLeft ? start : end > bar.scrollLeft ? end : bar.scrollLeft);
+            bar.scrollTo({ left, behavior: motionEnabled() ? 'smooth' : 'auto' });
+        }
+        updateCategoryOverflow();
+    }
+
+    function renderCategories() {
+        document.getElementById('imageSkillCategories').hidden = Boolean(editor);
+        document.querySelectorAll('#imageSkillTabs [role="tab"]').forEach(button => {
+            const active = button.dataset.skillCategory === category;
+            button.setAttribute('aria-selected', String(active));
+            button.tabIndex = active ? 0 : -1;
+        });
+        cancelAnimationFrame(categoryFrame);
+        categoryFrame = requestAnimationFrame(() => updateCategoryIndicator(true));
+    }
+
+    function setCategory(id, focus = false) {
+        if (!categories.some(([value]) => value === id)) return;
+        if (id !== category) {
+            const previous = categories.findIndex(([value]) => value === category);
+            category = id;
+            try { localStorage.setItem(categoryStorageKey, id); } catch { /* Keep filtering when storage is unavailable. */ }
+            render(categories.findIndex(([value]) => value === id) > previous ? 'right' : 'left', false);
+        }
+        if (focus) document.getElementById(`imageSkillTab-${id}`).focus({ preventScroll: true });
+    }
+
+    function initCategories() {
+        const tabs = document.getElementById('imageSkillTabs');
+        document.getElementById('imageSkillCategories').addEventListener('scroll', updateCategoryOverflow, { passive: true });
+        for (const [id, name] of categories) {
+            const button = document.createElement('button');
+            button.id = `imageSkillTab-${id}`;
+            button.type = 'button';
+            button.role = 'tab';
+            button.dataset.skillCategory = id;
+            button.dataset.imageTip = `${name} · ${skillsForCategory(id).length} 个风格。一个风格可出现在多个分类中。`;
+            button.setAttribute('aria-controls', 'imageSkillGrid');
+            button.textContent = name;
+            button.addEventListener('click', () => setCategory(id));
+            button.addEventListener('keydown', event => {
+                const index = categories.findIndex(([value]) => value === id);
+                let next;
+                if (event.key === 'ArrowRight') next = (index + 1) % categories.length;
+                else if (event.key === 'ArrowLeft') next = (index + categories.length - 1) % categories.length;
+                else if (event.key === 'Home') next = 0;
+                else if (event.key === 'End') next = categories.length - 1;
+                else return;
+                event.preventDefault();
+                setCategory(categories[next][0], true);
+            });
+            tabs.append(button);
+        }
+    }
 
     function motionEnabled() {
         return typeof root.animate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -198,7 +289,7 @@ const imageVisualSkills = (() => {
         outgoingGrid = null;
     }
 
-    function slideGrids(previousGrid, scrollTop, direction) {
+    function slideGrids(previousGrid, scrollTop, direction, compact = false) {
         previousGrid.removeAttribute('id');
         previousGrid.classList.add('is-leaving');
         previousGrid.inert = true;
@@ -206,25 +297,30 @@ const imageVisualSkills = (() => {
         grid.parentElement.append(previousGrid);
         previousGrid.scrollTop = scrollTop;
         outgoingGrid = previousGrid;
-        const offset = direction === 'right' ? 100 : -100;
+        const offset = (direction === 'right' ? 1 : -1) * (compact ? 18 : 100);
+        const unit = compact ? 'px' : '%';
         const options = { duration: 240, easing: motionEase };
         const exit = previousGrid.animate([
-            { transform: 'translateX(0)' }, { transform: `translateX(${-offset}%)` }
+            { transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-offset}${unit})`, opacity: compact ? 0 : 1 }
         ], options);
         gridMotion = grid.animate([
-            { transform: `translateX(${offset}%)` }, { transform: 'translateX(0)' }
+            { transform: `translateX(${offset}${unit})`, opacity: compact ? 0 : 1 }, { transform: 'translateX(0)', opacity: 1 }
         ], options);
         void exit.finished.then(() => {
             if (outgoingGrid === previousGrid) finishGridSlide();
         }, () => {});
     }
 
-    function render(direction = '') {
+    function render(direction = '', focusGrid = true) {
         const previousGrid = direction && motionEnabled() && grid.childElementCount ? grid.cloneNode(true) : null;
+        const previousView = root.dataset.view;
         const previousScroll = grid.scrollTop;
         finishGridSlide();
         const step = activeStep();
         root.dataset.view = editor ? 'steps' : 'library';
+        renderCategories();
+        grid.setAttribute('role', editor ? 'group' : 'tabpanel');
+        grid.setAttribute('aria-labelledby', editor ? 'imageSkillStepLabel' : `imageSkillTab-${category}`);
         document.getElementById('imageSkillTitle').textContent = editor?.skill.name || '视觉风格';
         document.getElementById('imageSkillBack').hidden = !editor;
         document.getElementById('imageSkillSteps').hidden = !step;
@@ -244,14 +340,14 @@ const imageVisualSkills = (() => {
                 choice, active: choice.id === editor.chosen[step.id], onSelect: () => selectChoice(choice)
             })));
         } else {
-            grid.replaceChildren(...IMAGE_VISUAL_SKILLS.map(skill => makeTile(skill, {
+            grid.replaceChildren(...skillsForCategory(category).map(skill => makeTile(skill, {
                 active: selected.has(skill.id), onSelect: () => chooseSkill(skill)
             })));
         }
         grid.scrollTop = 0;
-        if (previousGrid) slideGrids(previousGrid, previousScroll, direction);
+        if (previousGrid) slideGrids(previousGrid, previousScroll, direction, previousView === 'library' && !editor);
         renderLucideIcons();
-        grid.focus({ preventScroll: true });
+        if (focusGrid) grid.focus({ preventScroll: true });
     }
 
     function begin(skill, direction = 'right') {
@@ -443,6 +539,7 @@ const imageVisualSkills = (() => {
         root = document.getElementById('imageSkillPicker');
         document.body.append(root);
         grid = document.getElementById('imageSkillGrid');
+        initCategories();
         const trigger = document.getElementById('imageSkillButton');
         trigger.addEventListener('click', () => open(trigger));
         document.getElementById('clearImagePromptButton').addEventListener('click', clearPrompt);
@@ -456,7 +553,7 @@ const imageVisualSkills = (() => {
         document.addEventListener('pointerdown', event => {
             if (opener && !root.contains(event.target) && !opener.contains(event.target)) close(false);
         });
-        window.addEventListener('resize', position, { passive: true });
+        window.addEventListener('resize', () => { position(); updateCategoryIndicator(); }, { passive: true });
         window.visualViewport?.addEventListener('resize', position, { passive: true });
         renderEditImageList();
     }

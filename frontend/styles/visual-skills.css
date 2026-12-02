@@ -213,6 +213,73 @@
   cursor: default;
 }
 
+.visual-skill-category-bar {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin: 0 0 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  mask-image: linear-gradient(to right, var(--skill-tab-start, #000), #000 12px, #000 calc(100% - 12px), var(--skill-tab-end, #000));
+}
+
+.visual-skill-category-bar::-webkit-scrollbar { display: none; }
+.visual-skill-category-bar.has-before { --skill-tab-start: transparent; }
+.visual-skill-category-bar.has-after { --skill-tab-end: transparent; }
+
+.visual-skill-tabs {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-strong);
+  isolation: isolate;
+}
+
+.visual-skill-tabs [role='tab'] {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transition: color 220ms ease;
+}
+
+.visual-skill-tabs [role='tab']:hover { color: var(--text-soft); }
+.visual-skill-tabs [role='tab'][aria-selected='true'] { color: var(--brand); }
+.visual-skill-tabs [role='tab']:focus-visible { outline: 1px solid var(--brand); outline-offset: -2px; }
+
+.visual-skill-tab-indicator {
+  position: absolute;
+  z-index: 0;
+  inset: 3px auto 3px 0;
+  width: var(--skill-tab-width, 0px);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 4px #02061714;
+  transform: translate3d(var(--skill-tab-x, 3px), 0, 0);
+  transition: transform 280ms cubic-bezier(.22, 1, .36, 1), width 280ms cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+
+body:has(#widget-root.window-maximized.image-edit-mode) .visual-skill-tabs [role='tab'] { font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .visual-skill-tab-indicator, .visual-skill-tabs [role='tab'] { transition: none; }
+}
+
 .visual-skill-viewport {
   position: relative;
   display: grid;
