@@ -1,64 +1,119 @@
-// Shared by guided generation and individual channel repairs in the studio.
+// Shared by new sets, retrying missing channels and the studio's extraction tools.
+// Each image request is independent and needs its own numeric encoding.
 const PBR_MAP_RECIPE = {
-    "prompt": "输出单张铺满画面的贴图，严格对齐参考图每个像素位置和轮廓，保持画幅、相机、边缘和遮挡关系。不加标注、边框、图例或分屏。",
-    "steps": [
-        {
-            "id": "map",
-            "name": "贴图通道",
-            "choices": [
-                {
-                    "id": "normal",
-                    "name": "法线",
-                    "summary": "OpenGL 法线，红色向右、绿色向上、蓝色朝向镜头。",
-                    "prompt": "Generate an RGB camera-facing OpenGL normal map. Encode unit normals from [-1,1] into [0,1], red +X right, green +Y up, blue +Z toward viewer. Flat areas RGB(128,128,255). No albedo or illumination.",
-                    "cover": "effects/pbr-normal.webp"
-                },
-                {
-                    "id": "depth",
-                    "name": "深度",
-                    "summary": "用灰度表示远近，近处亮、远处暗。",
-                    "prompt": "输出平滑的线性相对深度灰度图，最近为白，最远为黑。遮挡边界清晰，曲面深度连续，忽略物体本色、纹理与明暗。",
-                    "cover": "effects/pbr-depth.webp"
-                },
-                {
-                    "id": "orm",
-                    "name": "ORM",
-                    "summary": "把环境遮蔽、粗糙度和金属度打包在 RGB 三个通道。",
-                    "prompt": "Output a single linear RGB ORM texture. Red = ambient occlusion (white exposed, dark crevices), green = perceptual roughness (white matte, black smooth), blue = metallic (white bare metal, black dielectric). No albedo, labels or lighting.",
-                    "cover": "effects/pbr-orm.webp"
-                },
-                {
-                    "id": "base",
-                    "name": "底色",
-                    "summary": "减去明显的高光与投影，保留固有色。",
-                    "prompt": "输出无光照的 sRGB Base Color，像上釉前的平面颜料扫描件。用周围同一材质的固有色与纹理补齐被镜面反光遮住的区域，彻底去除白色反光斑、亮边、投影、环境遮蔽和明暗渐变，保留真实浅色图案与裂纹。高光和凹凸留给独立贴图与灯光计算。",
-                    "cover": "effects/pbr-base.webp"
-                }
-            ]
-        }
-    ]
+    base: '底色（sRGB Base Color）。RGB 分别表示材质本身的红、绿、蓝分量。#000000 表示纯黑材质，#FFFFFF 表示纯白材质。保留固有色和纹理，用同一材质的颜色补齐高光、投影和遮蔽处，避免把光照明暗写入底色。',
+    normal: '法线（OpenGL +Y）。每个像素的 RGB 编码一个单位法向量。各分量 0 对应 −1，128 对应 0，255 对应 +1。'
+        + 'R 表示左右，向右大于 128，向左小于 128。G 表示上下，向上大于 128，向下小于 128。B 表示朝向镜头的程度，正对镜头为 255，与视线垂直为 128。'
+        + '正面平坦处为蓝紫色 RGB(128,128,255)。法线向右倾斜 45° 约为 RGB(218,128,218)，向上倾斜 45° 约为 RGB(128,218,218)。',
+    depth: '相对深度（Depth）。纯黑 #000000（0）表示最远，纯白 #FFFFFF（255）表示最近，中灰 #808080（128）表示远近中点。'
+        + '越靠近镜头越亮，越远离镜头越暗。同一表面向镜头凸起的部分比周围亮，凹下的部分比周围暗。灰度只随深度变化，忽略原图颜色、阴影和高光。',
+    ao: '环境遮蔽（AO）。纯黑 #000000（0）表示完全遮蔽，纯白 #FFFFFF（255）表示完全开放，中灰 #808080（128）表示约一半环境光可达。'
+        + '环境光越难到达越暗。忽略材质固有色、直射光、投影和高光。',
+    rough: '粗糙度（Roughness）。纯黑 #000000（0）表示光滑镜面，纯白 #FFFFFF（255）表示最粗糙，中灰 #808080（128）表示粗糙度约 0.5。'
+        + '反射越锐利越暗，越分散越亮。根据表面处理判断，勿反转为光泽度（Glossiness）。',
+    metal: '金属度（Metallic）。纯黑 #000000（0）表示非金属，纯白 #FFFFFF（255）表示裸露金属。锈层、油漆、石材、木材和陶瓷为黑色。'
+        + '灰色只表示混合覆盖，中灰 #808080（128）表示约一半像素面积为裸露金属。高光亮度不代表金属度。',
+    // Older sets can still resume a single packed map.
+    orm: 'ORM 贴图。每个像素的三个通道分别写入独立的 0–255 数值。R 红通道为环境遮蔽，0 完全遮蔽，255 完全开放。'
+        + 'G 绿通道为粗糙度，0 光滑镜面，255 最粗糙。B 蓝通道为金属度，0 非金属，255 裸露金属。'
+        + '例如完全开放的粗糙度 0.5 非金属为 RGB(255,128,0)，完全开放的镜面金属为 RGB(255,0,255)。'
 };
 
 window.MirraPBRFlow = (() => {
-    // A session is a material. Its first round owns the base colour. Each additional
-    // channel is a normal persisted image round, never a continuation of the last map.
-    const labels = { base: '底色', normal: '法线', depth: '深度', orm: 'ORM' };
-    const channels = Object.keys(labels);
+    // New sessions keep one lit reference as the root. Older pbr-<preset> sessions
+    // already store BaseColor there, even when no child rounds have finished.
+    const labels = { reference: '参考图', base: '底色', normal: '法线', depth: '深度', ao: '环境遮蔽', rough: '粗糙度', metal: '金属度', orm: 'ORM' };
+    const components = ['ao', 'rough', 'metal'];
+    const stages = ['reference', 'base', 'normal', 'depth', ...components];
+    const packed = ['reference', 'base', 'normal', 'depth', 'orm'];
+    const stagesFor = set => set.pbr.legacy ? packed.slice(1) : set.pbr.split ? stages : packed;
     const scenes = { auto: '随风格', scene: '深度场景', photo: '静物摄影', paint: '插画场景', relief: '浅浮雕',
         custom: '无缝材质', stone: '釉面砖', metal: '氧化铜', wood: '拼花木', cloth: '斜纹布' };
-    const roots = /^pbr-(\w+)-[0-9a-f]{32}$/;
-    const child = /^pm-(normal|depth|orm)-[0-9a-f]{32}$/;
+    const roots = /^pbr-(ref-|full-)?(\w+)-[0-9a-f]{32}$/;
+    const child = /^pm-(base|normal|depth|orm|ao|rough|metal)-[0-9a-f]{32}$/;
     const uuid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
     const state = () => window.imageEditState;
     const api = () => window.pywebview.api;
     const isSurface = preset => ['custom', 'stone', 'metal', 'wood', 'cloth'].includes(preset);
-    const recipe = key => PBR_MAP_RECIPE.steps[0].choices.find(c => c.id === key).prompt;
-    const base = set => set.items?.find(item => item.status === 'completed')?.result;
-    const missing = set => channels.filter(k => k === 'base' ? !base(set) : !set.pbr.maps[k]);
-    const create = preset => ({ preset, maps: {}, memberIds: [], currentId: '', stage: '', error: '', running: false });
+    function mapPrompt(key, context = '') {
+        if (!Object.hasOwn(PBR_MAP_RECIPE, key)) throw Error('未知的 PBR 贴图通道');
+        const grayscale = ['depth', 'ao', 'rough', 'metal'].includes(key);
+        return [
+            context,
+            '仅输出一张与参考图逐像素对齐的贴图。保持画幅、视角、轮廓和遮挡关系。以下颜色定义仅用于编码像素，不画文字、图例、色标、边框或分屏。',
+            PBR_MAP_RECIPE[key],
+            grayscale ? '仅用灰度，R=G=B。0 到 255 线性映射到 0 到 1，保持上述黑白方向。' : '',
+            key !== 'base' ? '直接写入数据值，不做伽马校正、自动对比度或色调映射。' : ''
+        ].filter(Boolean).join('\n');
+    }
+    const primary = set => set.items?.find(item => item.status === 'completed')?.result;
+    const missing = set => stagesFor(set).filter((k, index) => index === 0 ? !primary(set)?.path : !set.pbr.maps[k]);
+    const create = (preset, version = 'full-') => ({ preset, legacy: !version, split: version === 'full-',
+        maps: {}, memberIds: [], batch: null, error: '', running: false, folded: false });
     const allowed = () => activeImageTier()?.visualSkills !== false && imageTierFeature('imageEditing')
         && imageReferenceLimit() > 0 && imageTierAllows('formats', 'png');
     const status = text => { document.getElementById('imageEditStatus').textContent = text; };
+
+    // Pace this client's submissions when a tier advertises a rolling RPM window.
+    // Other clients and language-model traffic remain subject to gateway admission.
+    const recent = new Map();
+    function batchFor(key, parallel, names = labels) {
+        return { key, parallel, names, active: new Map(), errors: {}, controller: new AbortController() };
+    }
+    async function acquire(batch) {
+        const signal = batch.controller.signal;
+        while (!signal.aborted) {
+            if (getActiveKey()?.id !== batch.key) throw Error('密钥已切换');
+            const limit = Number(activeImageTier()?.rpmLimit);
+            if (!(limit > 0)) return;
+            const now = Date.now();
+            const times = (recent.get(batch.key) || []).filter(t => now - t < 60500);
+            if (times.length < limit) {
+                times.push(now);
+                recent.set(batch.key, times);
+                return;
+            }
+            await new Promise(resolve => {
+                const finish = () => {
+                    clearTimeout(timer);
+                    signal.removeEventListener('abort', finish);
+                    resolve();
+                };
+                const timer = setTimeout(finish, times[0] + 60500 - now);
+                signal.addEventListener('abort', finish, { once: true });
+            });
+        }
+    }
+    async function runBatch(batch, keys, idFor, generate, refresh) {
+        const signal = batch.controller.signal;
+        async function run(key) {
+            if (signal.aborted) return;
+            try {
+                await acquire(batch);
+                if (signal.aborted) return;
+                const id = idFor(key);
+                batch.active.set(key, id);
+                refresh();
+                await generate(key, id);
+            } catch (e) {
+                if (!signal.aborted) batch.errors[key] = e.message || String(e);
+            } finally {
+                batch.active.delete(key);
+                refresh();
+            }
+        }
+        if (batch.parallel) await Promise.all(keys.map(run));
+        else for (const key of keys) await run(key);
+    }
+    async function cancelBatch(batch) {
+        if (!batch) return { ok: true };
+        batch.controller.abort();
+        const jobs = [...batch.active];
+        const results = await Promise.allSettled(jobs.map(async ([, id]) => api().cancel_image_generation(id)));
+        const pending = jobs.filter(([key, id], i) => batch.active.get(key) === id
+            && (results[i].status === 'rejected' || results[i].value?.ok === false));
+        return pending.length ? { ok: false, error: '未能停止' + pending.map(([k]) => batch.names[k]).join('、') + '，请重试' } : { ok: true };
+    }
 
     function syncControls(flow, button) {
         const prompt = document.getElementById('imageEditPrompt');
@@ -69,7 +124,7 @@ window.MirraPBRFlow = (() => {
             ? '已添加参考图，可补充材质、颜色或构图要求'
             : '描述材质或场景，例如「雨后青石板，石缝里有苔藓」';
         if (flow && !button.disabled) {
-            button.title = button.dataset.imageTip = '生成一套 PBR 资产，包括底色、法线、深度和 ORM。共 4 次生图，按实际用量计费。';
+            button.title = button.dataset.imageTip = '先生成参考图，再提取底色、法线、深度、环境遮蔽、粗糙度和金属度。共 7 个生图任务，ORM 在本地合成。';
         }
     }
 
@@ -83,9 +138,8 @@ window.MirraPBRFlow = (() => {
         return !Number.isFinite(ratio) || Math.abs(ratio - 1) <= .015;
     }
     function link(set, key, item, id) {
-        if (!item?.path || !base(set)) return false;
-        if (!matches(item, base(set))) {
-            set.pbr.error = labels[key] + '画幅与底色不符，已保留底色，请重新补齐。';
+        if (!item?.path || !primary(set)?.path) return false;
+        if (!matches(item, primary(set))) {
             return false;
         }
         // Avoid retaining multiple full-size data URLs when a project collapses.
@@ -95,9 +149,9 @@ window.MirraPBRFlow = (() => {
     function group(records) {
         const parents = new Map();
         for (const set of records) {
-            const preset = roots.exec(set.setId)?.[1];
+            const [, version, preset] = roots.exec(set.setId) || [];
             if (preset && Object.hasOwn(scenes, preset)) {
-                set.pbr = create(preset);
+                set.pbr = create(preset, version || '');
                 parents.set(set.setId, set);
             }
         }
@@ -105,19 +159,25 @@ window.MirraPBRFlow = (() => {
             const set = parents.get(record.sessionId), key = child.exec(record.setId)?.[1];
             if (!set || !key) return true;
             set.pbr.memberIds.push(record.setId);
-            if (!set.pbr.maps[key]) link(set, key, base(record), record.setId);
+            if (!set.pbr.maps[key] && primary(record)?.path && !link(set, key, primary(record), record.setId)) {
+                set.pbr.error = labels[key] + '画幅与原图不符，请重新补齐。';
+            }
             return false;
         });
         for (const set of parents.values()) {
-            if (base(set)) set.status = missing(set).length ? 'interrupted' : 'completed';
+            if (primary(set)) set.status = missing(set).length ? 'interrupted' : 'completed';
+            if (set.status === 'completed') set.pbr.error = '';
         }
         return visible;
     }
     function exportEntries(set) {
         const prompt = set.originalPrompt || set.prompt || '图片生成';
-        const rows = [{ setId: set.setId, sessionId: set.sessionId, prompt: set.pbr ? prompt + ' - BaseColor' : prompt }];
-        if (set.pbr) for (const [key, map] of Object.entries(set.pbr.maps)) {
-            rows.push({ setId: map.setId, sessionId: set.sessionId, prompt: prompt + ' - ' + key });
+        const suffix = set.pbr?.legacy ? 'BaseColor' : 'Reference';
+        const rows = [{ setId: set.setId, sessionId: set.sessionId, prompt: set.pbr ? prompt + ' - ' + suffix : prompt }];
+        const names = { base: 'BaseColor', ao: 'AO', rough: 'Roughness', metal: 'Metallic' };
+        if (set.pbr) for (const key of stagesFor(set).slice(1)) {
+            const map = set.pbr.maps[key];
+            if (map) rows.push({ setId: map.setId, sessionId: set.sessionId, prompt: prompt + ' - ' + (names[key] || key) });
         }
         return rows;
     }
@@ -132,33 +192,39 @@ window.MirraPBRFlow = (() => {
         const id = event?.setId || event?.requestId;
         if (child.test(id)) {
             if (event.type === 'request_retry') {
-                const set = state().resultSets.find(s => s.pbr?.currentId === id);
-                if (set) status(labels[set.pbr.stage] + '重试中 · ' + imageRequestRetryMessage(event));
+                const key = child.exec(id)[1];
+                const set = state().resultSets.find(s => s.pbr?.batch?.active.get(key) === id);
+                if (set) status(labels[key] + '重试中 · ' + imageRequestRetryMessage(event));
             }
             return true;
         }
         if (!roots.test(id)) return false;
         const pbr = imageGenerationSetById(id)?.pbr;
-        // Only the base pass streams previews and reasoning into the single asset card.
-        return !pbr?.running || pbr.stage !== 'base' || ['set_completed', 'set_cancelled', 'set_failed'].includes(event.type);
+        // Keep the reference visible while the independent channel requests run.
+        return !pbr?.batch?.active.has('reference') || ['set_completed', 'set_cancelled', 'set_failed'].includes(event.type);
     }
     function summary(set) {
         const f = set.pbr;
-        const text = f.running ? set.stopRequested ? '正在停止' : '正在生成' + labels[f.stage]
+        const active = [...(f.batch?.active.keys() || [])];
+        const text = f.running ? set.stopRequested ? '正在停止' : active.length > 1 ? '并发提取 ' + active.length + ' 张'
+            : active.length ? '正在生成' + labels[active[0]] : '等待提取'
             : ({ completed: '已保存', cancelled: '已停止', failed: '生成失败' })[set.status] || '待补齐';
-        return `PBR · ${scenes[f.preset]} · ${4 - missing(set).length}/4 · ${text}`;
+        const total = stagesFor(set).length;
+        return `PBR · ${scenes[f.preset]} · ${total - missing(set).length}/${total} · ${text}`;
     }
     function preview(set) {
-        if (!base(set) || activeImageTier()?.visualSkills === false) return;
+        if (!primary(set) || activeImageTier()?.visualSkills === false) return;
         const preset = set.pbr.preset;
-        void MirraPBR.open(base(set), isSurface(preset) ? preset : '', { maps: set.pbr.maps, title: scenes[preset] });
+        void MirraPBR.open(primary(set), isSurface(preset) ? preset : '', {
+            maps: { ...set.pbr.maps }, legacy: set.pbr.legacy, title: scenes[preset]
+        });
     }
     function previewButton(set) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'pb-preview-asset';
         btn.title = '在 3D 资产预览台打开，自动载入已生成的贴图';
-        btn.disabled = !base(set) || activeImageTier()?.visualSkills === false;
+        btn.disabled = !primary(set) || activeImageTier()?.visualSkills === false;
         btn.innerHTML = iconMarkup('box','icon-12') + '<span>3D 预览</span>';
         btn.onclick = () => preview(set);
         return btn;
@@ -166,17 +232,42 @@ window.MirraPBRFlow = (() => {
     function progress(set) {
         const strip = document.createElement('div'), pending = missing(set);
         strip.className = 'pb-asset-strip';
-        for (const key of channels) {
+        const flow = set.pbr;
+        function indicator(key) {
             const item = document.createElement('span');
-            const active = set.pbr.running && set.pbr.stage === key;
-            item.className = !pending.includes(key) ? 'done' : active ? 'active' : '';
-            item.innerHTML = iconMarkup(item.className === 'done' ? 'circle-check' : active ? 'loader-circle' : 'circle',
+            const active = flow.batch?.active.has(key), failed = flow.batch?.errors[key];
+            item.dataset.stage = key;
+            item.className = !pending.includes(key) ? 'done' : active ? 'active' : failed ? 'failed' : '';
+            item.innerHTML = iconMarkup(item.className === 'done' ? 'circle-check' : active ? 'loader-circle' : failed ? 'circle-alert' : 'circle',
                 active ? 'icon-12 is-spinning' : 'icon-12');
             item.append(labels[key]);
+            if (key === 'reference') item.title = '先生成完整画面，后续贴图都以这张图为准';
             if (key === 'orm') item.title = '环境遮蔽、粗糙度和金属度';
-            strip.append(item);
+            if (failed) item.title = failed;
+            return item;
         }
-        if (!set.pbr.running && pending.length && base(set)) {
+        for (const key of stagesFor(set)) {
+            if (!components.includes(key)) strip.append(indicator(key));
+        }
+        if (flow.split) {
+            const toggle = document.createElement('button'), row = document.createElement('div');
+            toggle.type = 'button';
+            toggle.className = 'pb-orm-toggle';
+            row.className = 'pb-orm-stages';
+            const done = components.filter(k => flow.maps[k]).length;
+            toggle.title = '环境遮蔽、粗糙度、金属度分别生成，预览和导出时自动合成 ORM';
+            toggle.append('ORM ' + done + '/3');
+            toggle.insertAdjacentHTML('beforeend', iconMarkup('chevron-down', 'icon-12'));
+            row.append(...components.map(indicator));
+            const sync = () => {
+                row.hidden = flow.folded;
+                toggle.setAttribute('aria-expanded', String(!flow.folded));
+            };
+            toggle.onclick = () => { flow.folded = !flow.folded; sync(); };
+            sync();
+            strip.append(toggle, row);
+        }
+        if (!set.pbr.running && pending.length && primary(set)?.path) {
             const retry = document.createElement('button');
             retry.type = 'button';
             retry.className = 'pb-resume';
@@ -195,29 +286,34 @@ window.MirraPBRFlow = (() => {
     function confirmRun(steps, model, preset, referenceCount) {
         const dialog = document.createElement('dialog');
         dialog.className = 'pb-flow-confirm';
-        dialog.innerHTML = '<form method="dialog"><strong></strong><div></div><p></p><footer><button value="cancel">取消</button><button value="ok">开始生成</button></footer></form>';
-        dialog.querySelector('strong').textContent = (steps.includes('base') ? '生成 PBR 资产' : '补齐 PBR 贴图') + ' · ' + scenes[preset];
-        dialog.querySelector('div').textContent = steps.map(k => labels[k]).join('   →   ');
-        dialog.querySelector('p').textContent = (referenceCount ? '使用 ' + referenceCount + ' 张参考图。' : '')
-            + (IMAGE_MODEL_LABELS[model] || model) + ' 将提交 ' + steps.length + ' 个生图任务，按实际用量计费。'
-            + '完成后点击成品即可预览，ORM 包含遮蔽、粗糙度和金属度。';
+        dialog.innerHTML = '<form method="dialog"><strong></strong><div></div><p></p><label class="pb-parallel"><input type="checkbox" checked>并发提取贴图</label><footer><button value="cancel">取消</button><button value="ok">开始生成</button></footer></form>';
+        const fresh = steps.includes('reference');
+        const maps = steps.filter(k => k !== 'reference');
+        const parallel = dialog.querySelector('input');
+        parallel.parentElement.hidden = maps.length < 2;
+        dialog.querySelector('strong').textContent = (fresh ? '生成 PBR 资产' : '补齐 PBR 贴图') + ' · ' + scenes[preset];
+        dialog.querySelector('div').textContent = (fresh ? '参考图 → ' : '') + maps.map(k => labels[k]).join(' · ');
+        dialog.querySelector('p').textContent = (fresh
+            ? (referenceCount ? '结合已添加的 ' + referenceCount + ' 张图片，' : '') + '先生成参考图，再提取六张贴图。ORM 在本地合成。'
+            : '沿用已保存的原图，仅生成缺失的贴图。')
+            + (IMAGE_MODEL_LABELS[model] || model) + ' 将提交 ' + steps.length + ' 个生图任务，按实际用量计费。';
         document.body.append(dialog);
         return new Promise(resolve => {
-            dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === 'ok'); };
+            dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === 'ok' ? { parallel: parallel.checked } : null); };
             dialog.showModal();
         });
     }
     function settings(existing, title) {
         const st = state(), mode = imageModelFeatures().sizeMode;
         let ratio = existing?.aspectRatio || effectiveImageRatio();
-        const sourceAspect = existing && aspect(base(existing));
+        const sourceAspect = existing && aspect(primary(existing));
         if (sourceAspect || ratio === 'auto') {
             const [width, height] = smartImageAspectRatio(title).split(':').map(Number);
             const target = sourceAspect || width / height;
             const candidates = Object.keys(IMAGE_SIZE_PRESETS).filter(r => r !== 'auto' && supportsImageRatio(r, mode));
             const distance = r => { const [w,h] = r.split(':'); return Math.abs(Math.log(w / h / target)); };
             ratio = candidates.sort((a,b) => distance(a) - distance(b))[0] || '1:1';
-            if (sourceAspect && distance(ratio) > .015) throw Error('当前模型无法匹配底色比例，请切换模型');
+            if (sourceAspect && distance(ratio) > .015) throw Error('当前模型无法匹配原图比例，请切换模型');
         }
         if (!supportsImageRatio(ratio, mode)) throw Error('当前模型不支持原画幅');
         return { imageModel: st.imageModel, aspectRatio: ratio, resolution: st.resolution,
@@ -234,7 +330,7 @@ window.MirraPBRFlow = (() => {
         if (!allowed() || !imageGenerationAllowed()) return fail('请检查当前模型、参考图编辑和 PNG 权限');
         const paths = files.map(f => f.path).filter(Boolean);
         const previous = session && imageGenerationSetById(session.setId);
-        if (previous && base(previous)?.path) paths.unshift(base(previous).path);
+        if (previous && primary(previous)?.path) paths.unshift(primary(previous).path);
         if (!existing && !prompt && !paths.length) {
             document.getElementById('imageEditPrompt').focus();
             return fail('请描述要生成的材质或场景');
@@ -244,59 +340,75 @@ window.MirraPBRFlow = (() => {
         const referenceHint = !paths.length ? '' : isSurface(preset)
             ? '以参考图的指定表面为准，校正透视并铺满画面。'
             : '保留参考图的构图、轮廓、视角和空间关系，按用户描述调整。';
-        const instructions = existing ? '' : [imageVisualSkills.compose(title), referenceHint, recipe('base')].filter(Boolean).join('\n');
+        const instructions = existing ? '' : [imageVisualSkills.compose(title), referenceHint,
+            '本轮只输出一张完整的彩色参考图，保留自然光影、材质反光和表面起伏。不要输出分通道贴图、分屏或说明文字。'].filter(Boolean).join('\n');
         if (Array.from(instructions).length > 32000) return fail('请缩短提示词或减少风格数量');
-        const steps = existing ? missing(existing) : channels;
+        const steps = existing ? missing(existing) : stages;
         if (!steps.length) return;
         let opts;
         try { opts = settings(existing, title); } catch (e) { return fail(e.message); }
         const reasoning = currentImageReasoningRequestOptions();
         const think = imageModeUsesReasoning(reasoning.reasoningMode);
         const webSearchEnabled = imageTierFeature('webSearch') && (state().reasoningAdvanced || think && state().webSearchEnabled);
-        if (!await confirmRun(steps, opts.imageModel, preset, paths.length)) return;
+        const confirm = await confirmRun(steps, opts.imageModel, preset, paths.length);
+        if (!confirm) return;
         if (existing && (!imageGenerationSetById(existing.setId) || existing.pbr.running)) return;
-        const root = existing?.setId || 'pbr-' + preset + '-' + uuid();
+        const root = existing?.setId || 'pbr-full-' + preset + '-' + uuid();
         const set = existing || createImageGenerationSet(root, 1, title, { ...opts, ...reasoning,
             originalPrompt: title, reasoningStatus: think ? 'running' : 'idle', webSearchEnabled });
         const flow = set.pbr ||= create(preset);
-        Object.assign(flow, { running: true, error: '' });
+        const batch = batchFor(key, confirm.parallel);
+        Object.assign(flow, { running: true, error: '', batch });
         Object.assign(set, { stopRequested: false, status: 'running', expanded: true });
         closeImageGenerationControls();
         closeImageReasoningMenu();
         state().activeRequests.set(root, { requestId: root, sessionId: root, startedAt: Date.now() });
-        try {
-            for (const stage of steps) {
-                if (set.stopRequested) break;
-                const first = stage === 'base';
-                flow.stage = stage;
-                flow.currentId = first ? root : 'pm-' + stage + '-' + uuid();
-                if (!allowed() || key !== getActiveKey()?.id || opts.imageModel !== state().imageModel) {
-                    throw Error('密钥、模型或权限已变更，已暂停生成');
-                }
-                const options = { ...opts, requestId: flow.currentId, sessionId: root,
-                    ...(first ? { ...reasoning, originalPrompt: title, webSearchEnabled }
-                        : { originalPrompt: 'PBR · ' + labels[stage], reasoningMode: 'instant', webSearchEnabled: false }) };
-                const source = first ? paths : [base(set).path];
-                const message = first ? instructions : [PBR_MAP_RECIPE.prompt, recipe(stage),
-                    '场景：' + scenes[preset] + '。直接从所附底色图计算此通道，不要重新设计或移动任何内容。'].join('\n');
-                if (!first) flow.memberIds.push(flow.currentId);
+        // Coalesce simultaneous starts/completions so a batch doesn't rebuild the gallery six times.
+        let frame = 0;
+        const refresh = () => {
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
                 status(summary(set));
                 renderImageGenerationSets();
-                let result;
-                try { result = await api().generate_image(key, message, source, options); }
-                catch (e) { result = { ok: false, error: e.message || String(e) }; }
-                const item = result?.items?.find(i => i.ok && i.path);
-                const error = result?.error || result?.items?.[0]?.error || '未收到完整贴图';
-                if (first) syncImageGenerationResult({ ...result, ok: !!item, items: item ? [item] : [{ ok: false, error }] }, root);
-                if (item && !first && !link(set, stage, item, flow.currentId)) throw Error(flow.error);
-                if (result?.cancelled || set.stopRequested) { set.stopRequested = true; break; }
-                if (!item) throw Error(error);
+            });
+        };
+        const generate = async (stage, requestId) => {
+            const first = stage === 'reference';
+            if (!allowed() || !imageGenerationAllowed() || key !== getActiveKey()?.id || opts.imageModel !== state().imageModel) {
+                throw Error('密钥、模型或权限已变更，已暂停生成');
             }
-        } catch (e) {
-            flow.error = labels[flow.stage] + '生成失败 · ' + (e.message || String(e));
+            const options = { ...opts, requestId, sessionId: root,
+                ...(first ? { ...reasoning, originalPrompt: title, webSearchEnabled }
+                    : { originalPrompt: 'PBR · ' + labels[stage], reasoningMode: 'instant', webSearchEnabled: false }) };
+            const source = first ? paths : [primary(set).path];
+            const materialHint = ['base', 'rough', 'metal'].includes(stage)
+                ? '原始描述（仅用于辨别材质、涂层和表面处理）：' + JSON.stringify(Array.from(title).slice(0, 1600).join(''))
+                : '';
+            const message = first ? instructions : mapPrompt(stage, [materialHint,
+                '场景：' + scenes[preset] + '。所有位置、形状和边界均以所附参考图为准。区分材质和光照，不增加物体。',
+                isSurface(preset) ? '保持四边连续平铺。' : ''].filter(Boolean).join('\n'));
+            if (!first) flow.memberIds.push(requestId);
+            let result;
+            try { result = await api().generate_image(key, message, source, options); }
+            catch (e) { result = { ok: false, error: e.message || String(e) }; }
+            const item = result?.items?.find(i => i.ok && i.path);
+            const error = result?.error || result?.items?.[0]?.error || '未收到完整' + labels[stage];
+            if (first) syncImageGenerationResult({ ...result, ok: !!item, items: item ? [item] : [{ ok: false, error }] }, root);
+            if (item && !first && !link(set, stage, item, requestId)) throw Error('画幅与原图不符，请重新补齐');
+            if (result?.cancelled) set.stopRequested = true;
+            if (!item && !set.stopRequested) throw Error(error);
+        };
+        refresh();
+        try {
+            if (!existing) await runBatch(batch, ['reference'], () => root, generate, refresh);
+            if (primary(set)?.path && !batch.errors.reference && !set.stopRequested) {
+                await runBatch(batch, steps.filter(k => k !== 'reference'), k => 'pm-' + k + '-' + uuid(), generate, refresh);
+            }
         } finally {
+            cancelAnimationFrame(frame);
             flow.running = false;
-            flow.currentId = '';
+            flow.error = Object.entries(batch.errors).map(([k, error]) => labels[k] + ' · ' + error).join(' / ');
             set.status = !missing(set).length ? 'completed' : set.stopRequested ? 'cancelled' : 'failed';
             state().activeRequests.delete(root);
             if (set.status === 'completed') notifyImageGenerationCompleted(set);
@@ -305,6 +417,7 @@ window.MirraPBRFlow = (() => {
             renderImageGenerationSets();
         }
     }
-    return { syncControls, submit, intercept, group, exportEntries, remove, summary, preview, previewButton, progress };
+    return { syncControls, submit, intercept, group, exportEntries, remove, summary, preview, previewButton, progress,
+        batchFor, runBatch, cancelBatch, mapPrompt };
 })();
 

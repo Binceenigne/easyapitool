@@ -420,7 +420,7 @@ const imageVisualSkills = (() => {
         setImageOutputFormat(imageEditState.preferredImageFormat, false);
         if (!imageEditState.activeRequests.size) {
             const status = document.getElementById('imageEditStatus');
-            if (materialOptions()) status.textContent = 'PBR · 输入描述或添加参考图，自动生成 4 张配套贴图';
+            if (materialOptions()) status.textContent = 'PBR · 1 张参考图 + 6 张贴图，自动合成 ORM';
             else if (status.textContent.startsWith('PBR ·')) status.textContent = '填写提示词即可生成，参考图可选';
         }
     }

@@ -63,6 +63,7 @@ window.MirraMaterialRenderer = class {
         uniform sampler2D original, base, normal, depth, orm;
         uniform int channel, model, lamp;
         uniform bool hasBase, hasNormal, hasDepth, hasOrm, flipY;
+        uniform vec3 ormMask;
         uniform vec2 lightXY, orbit, texel;
         uniform vec3 color;
         uniform float elevation, power, ambient, rough, metal, bump, tiles, aspect;
@@ -90,12 +91,11 @@ window.MirraMaterialRenderer = class {
             return unit(vec3(n.xy*bump,max(.035,n.z)));
         }
         vec3 properties(vec2 p,float h){
-            if(hasOrm){
-                vec3 t=texture(orm,p).rgb;
-                return clamp(t+vec3(0.,rough-.5,metal-.5),0.,1.);
-            }
+            vec3 packedValues=clamp(texture(orm,p).rgb+vec3(0.,rough-.5,metal-.5),0.,1.);
+            if(hasOrm&&all(equal(ormMask,vec3(1.))))return packedValues;
             float cavity=max(0.,relief(p,4.)-h);
-            return vec3(1.-min(.6,cavity*1.25),clamp(rough+(.5-h)*.14,0.,1.),metal);
+            vec3 fallback=vec3(1.-min(.6,cavity*1.25),clamp(rough+(.5-h)*.14,0.,1.),metal);
+            return hasOrm?mix(fallback,packedValues,ormMask):fallback;
         }
         ${rotation}
         float visibility(float cosine,float k){return cosine/(cosine*(1.-k)+k);}
@@ -291,6 +291,7 @@ window.MirraMaterialRenderer = class {
         });
         this.w=maps.original.width;
         this.h=maps.original.height;
+        gl.uniform3fv(u.ormMask,maps.mask||[1,1,1]);
         this.maps=maps;
         this.rebuild=true;
         gl.uniform2f(u.texel,1/this.w,1/this.h);

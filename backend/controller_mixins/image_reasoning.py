@@ -350,7 +350,6 @@ class ImageReasoningMixin:
             )
         except ImageGenerationCancelled:
             getattr(self, "active_image_sets", set()).discard(request_id)
-            self._release_image_session_activity(session_id)
             shutil.rmtree(
                 app_data_dir() / "image-search-references" / request_id,
                 ignore_errors=True,
@@ -384,6 +383,7 @@ class ImageReasoningMixin:
                 "parentSetId": parent_set_id,
             }
         finally:
+            self._release_image_session_activity(session_id, request_id)
             self._release_image_task(request_id)
 
     def _generate_image(
@@ -499,7 +499,11 @@ class ImageReasoningMixin:
         session_activity_reserved = False
         pending_asset_source = False
 
-        if not self._reserve_image_session_activity(session_id):
+        source = str(submitted_image_paths[0]) if (
+            not continuation_enabled and reasoning_mode == "instant"
+            and image_count == 1 and len(submitted_image_paths) == 1
+        ) else ""
+        if not self._reserve_image_session_activity(session_id, request_id, source):
             return {"ok": False, "error": "该图片会话正在生成中，请稍后再试"}
         session_activity_reserved = True
 
@@ -515,7 +519,7 @@ class ImageReasoningMixin:
             nonlocal session_activity_reserved
             if not session_activity_reserved:
                 return
-            self._release_image_session_activity(session_id)
+            self._release_image_session_activity(session_id, request_id)
             session_activity_reserved = False
 
         def emit(event_type: str, item_index: int | None = None, **details: Any) -> None:

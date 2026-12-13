@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from ..common import *
 from ..platform import *
 from ..usage import *
@@ -176,19 +178,36 @@ class ImageFilesMixin:
             self.active_image_sessions = active_sessions
         return lock, active_sessions
 
-    def _reserve_image_session_activity(self, session_id: str) -> bool:
+    def _reserve_image_session_activity(self, session_id: str, request_id: str, source: str = "") -> bool:
         lock, active_sessions = self._image_session_activity_state()
         clean_session_id = str(session_id or "")
+        # Only distinct PBR maps reading the same reference may share a session.
+        channel = ""
+        if source and re.fullmatch(r"pbr-(?:full-|ref-)?\w+-[0-9a-f]{32}", clean_session_id):
+            match = re.fullmatch(r"pm-(base|normal|depth|ao|rough|metal|orm)-[0-9a-f]{32}", request_id)
+            if match:
+                channel = match[1]
         with lock:
+            sessions = self.__dict__.setdefault("_image_session_owners", {})
+            owners = sessions.get(clean_session_id, {})
             if clean_session_id in active_sessions:
-                return False
+                if not channel or not owners or any(
+                    not other or other == channel or path != source for other, path in owners.values()
+                ):
+                    return False
+            owners[request_id] = (channel, source)
+            sessions[clean_session_id] = owners
             active_sessions.add(clean_session_id)
             return True
 
-    def _release_image_session_activity(self, session_id: str) -> None:
+    def _release_image_session_activity(self, session_id: str, request_id: str) -> None:
         lock, active_sessions = self._image_session_activity_state()
         with lock:
-            active_sessions.discard(str(session_id or ""))
+            sessions = getattr(self, "_image_session_owners", {})
+            owners = sessions.get(session_id)
+            if owners and owners.pop(request_id, None) and not owners:
+                sessions.pop(session_id)
+                active_sessions.discard(session_id)
 
     def _image_session_is_active(self, session_id: str) -> bool:
         lock, active_sessions = self._image_session_activity_state()
