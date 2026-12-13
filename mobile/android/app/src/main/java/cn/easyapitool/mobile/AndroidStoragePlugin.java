@@ -320,6 +320,47 @@ public class AndroidStoragePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void savePbrExport(PluginCall call) {
+        String data = call.getString("dataUrl", "");
+        String name = call.getString("name", "");
+        boolean zip = data.startsWith("data:application/zip;base64,UEsDB");
+        if ((!zip && !data.startsWith("data:image/png;base64,iVBORw0KGgo"))
+                || data.length() > 68 * 1024 * 1024 || !name.matches("[A-Za-z0-9_-]{1,80}\\." + (zip ? "zip" : "png"))) {
+            call.reject("导出格式无效或文件过大");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(zip ? "application/zip" : "image/png")
+                .putExtra(Intent.EXTRA_TITLE, name);
+        startActivityForResult(call, intent, "savePbrResult");
+    }
+
+    @ActivityCallback
+    private void savePbrResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri target = result.getData() == null ? null : result.getData().getData();
+        if (result.getResultCode() != Activity.RESULT_OK || target == null) {
+            call.resolve(new JSObject().put("ok", true).put("cancelled", true));
+            return;
+        }
+        ioExecutor.execute(() -> {
+            try {
+                String data = call.getString("dataUrl", "");
+                try (OutputStream stream = getContext().getContentResolver().openOutputStream(target, "wt")) {
+                    if (stream == null) throw new IOException("无法打开目标文件");
+                    for (int i = data.indexOf(',') + 1; i < data.length(); i += 65536) {
+                        stream.write(Base64.decode(data.substring(i, Math.min(i + 65536, data.length())), Base64.DEFAULT));
+                    }
+                }
+                call.resolve(new JSObject().put("ok", true).put("path", call.getString("name")));
+            } catch (Exception error) {
+                call.reject("保存失败：" + error.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
     public void saveAssetToGallery(PluginCall call) {
         File source = managedFile(call.getString("path"));
         if (source == null || !source.isFile()) {

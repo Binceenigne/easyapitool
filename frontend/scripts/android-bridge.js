@@ -1555,6 +1555,7 @@
         },
         load_generated_image: async path => ({ ok: true, path, dataUrl: localImageUrl(path) }),
         save_edited_image: saveEditedImage,
+        save_pbr_export: (dataUrl, name) => pluginCall('savePbrExport', { dataUrl, name }),
         copy_generated_image: copyGeneratedImage,
         list_image_sets: async () => ({ ok: true, sets: await listLocalImageSets(), source: 'android-local' }),
         delete_image_set: deleteImageSet,

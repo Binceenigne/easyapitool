@@ -478,6 +478,7 @@
             if (!state.pendingSubmission) applyImageChoiceAvailability(button, Boolean(reason), Boolean(reason), reason || '当前档位未开放');
             button.title = reason;
             button.dataset.imageTip = reason;
+            MirraPBRFlow.syncControls(imageVisualSkills.materialOptions(), button);
             let notice = document.getElementById('imageTierRestrictionNotice');
             if (!notice) {
                 notice = document.createElement('span'); notice.id = 'imageTierRestrictionNotice';
@@ -905,8 +906,9 @@
                 return [item, label, reason ? `${reason}。${tip || ''}` : tip, { disabled: tierLocked || contextLocked, tierLocked }];
             });
             const permitted = formats.filter(item => !item[3].disabled);
+            if (imageVisualSkills.materialOptions()) format = 'png';
             state.outputFormat = permitted.some(([item]) => item === format) ? format : permitted[0]?.[0] || '';
-            if (persist) state.preferredImageFormat = state.outputFormat;
+            if (persist && !imageVisualSkills.materialOptions()) state.preferredImageFormat = state.outputFormat;
             renderImageChoices('imageOutputChoices', formats, state.outputFormat, setImageOutputFormat);
             document.getElementById('imageComplexitySection').hidden = !features.complexity || state.outputFormat === 'svg';
             const gif = state.outputFormat === 'gif';
@@ -1122,7 +1124,7 @@
             document.getElementById('imageGenerationResolutionDivider').hidden = mode !== 'flexible';
             const buttonLabel = document.querySelector('#generateEditedImageButton span');
             if (buttonLabel && !window.imageEditState.busy) {
-                buttonLabel.textContent = `生成 ${window.imageEditState.imageCount} 张`;
+                buttonLabel.textContent = imageVisualSkills.materialOptions() ? "生成 1 套" : `生成 ${window.imageEditState.imageCount} 张`;
             }
             syncImageGenerationAvailability();
             scheduleImageChoiceMarkers();

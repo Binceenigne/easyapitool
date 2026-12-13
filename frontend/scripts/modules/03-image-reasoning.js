@@ -1518,7 +1518,7 @@
         async function exportSelectedImageSets() {
             const selected = selectedImageGenerationSets()
                 .filter(set => set.items.some(item => item.status === 'completed'))
-                .map(set => ({ setId: set.setId, sessionId: set.sessionId, prompt: set.originalPrompt || set.prompt || '图片生成' }));
+                .flatMap(set => MirraPBRFlow.exportEntries(set));
             if (!selected.length) return showToast('请先选择包含完成图片的图片集', 'error');
             const button = document.getElementById('exportSelectedImageSetsButton');
             button.disabled = true;

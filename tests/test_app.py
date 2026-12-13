@@ -1664,7 +1664,7 @@ class StaticAssetCacheTests(unittest.TestCase):
         self.assertIn('id="imageGenerationStopModal"', page)
         self.assertIn('role="alertdialog"', page)
         self.assertIn("activeRequests: new Map()", page)
-        self.assertIn("cancel_image_generation(set.requestId || set.setId)", page)
+        self.assertIn("cancel_image_generation(set.pbr?.currentId || set.requestId || set.setId)", page)
         self.assertIn("requestStopImageGeneration(set.setId)", page)
         self.assertIn("stopButton.className = 'is-stop'", page)
         self.assertIn("set.justCompleted = set.justCompleted === true", page)

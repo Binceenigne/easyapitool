@@ -1010,6 +1010,7 @@
                     meta.textContent += ' · ' + set.size.replace('x', '×');
                 }
                 meta.textContent += ' · ' + (IMAGE_MODEL_LABELS[set.imageModel] || set.imageModel || 'GPT Image 2.0');
+                if (set.pbr) meta.textContent = MirraPBRFlow.summary(set);
                 heading.append(titleRow, meta);
                 const actions = document.createElement('div');
                 actions.className = 'image-generation-set-actions';
@@ -1054,7 +1055,7 @@
                     });
                     actions.append(folderButton);
                 }
-                actions.append(continueButton, deleteButton);
+                actions.append(set.pbr ? MirraPBRFlow.previewButton(set) : continueButton, deleteButton);
                 const toggleButton = document.createElement('button');
                 toggleButton.type = 'button';
                 toggleButton.className = 'is-icon-only image-generation-set-toggle';
@@ -1067,6 +1068,7 @@
                 header.append(heading, actions);
 
                 section.append(header);
+                if (set.pbr && expanded) section.append(MirraPBRFlow.progress(set));
                 if (!expanded) {
                     container.append(section);
                     return;
@@ -1154,8 +1156,8 @@
                     }
                     const overlay = document.createElement('span');
                     if (item.status === 'completed') {
-                        overlay.textContent = '查看图片';
-                        card.addEventListener('click', () => openImageResultModal({ ...item.result, transparency: set.transparency }, set.setId, item.itemIndex));
+                        overlay.textContent = set.pbr ? '3D 预览' : '查看图片';
+                        card.addEventListener('click', () => set.pbr ? MirraPBRFlow.preview(set) : openImageResultModal({ ...item.result, transparency: set.transparency }, set.setId, item.itemIndex));
                         card.addEventListener('contextmenu', event => {
                             event.preventDefault();
                             void copyGeneratedImage(item.result);
