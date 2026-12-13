@@ -53,7 +53,7 @@ from winotify import Notification, audio
 
 APP_NAME = "DJYX_APITOOL"
 WINDOW_TITLE = "DJYX_APITOOL"
-APP_VERSION = "1.2.21"
+APP_VERSION = "1.2.22"
 TITLE_BAR_MODES = {"default", "minimal", "original"}
 BACKGROUND_UI_MODES = {"delayed", "active", "low_power"}
 GITHUB_REPOSITORY = os.environ.get(
@@ -113,7 +113,7 @@ RETENTION_DAYS = 30
 LIMIT_CHANGE_DISPLAY_SECONDS = 600
 BUSINESS_TIMEZONE = timezone(timedelta(hours=8), name="UTC+8")
 STATIC_CACHE_SCHEMA = 1
-STATIC_UI_VERSION = "57"
+STATIC_UI_VERSION = "58"
 IMAGE_STREAM_DEBUG_LOG_MAX_BYTES = 20 * 1024 * 1024
 WEB_SEARCH_RESPONSE_MAX_BYTES = 4 * 1024 * 1024
 WEB_REFERENCE_IMAGE_MAX_BYTES = 16 * 1024 * 1024
@@ -670,6 +670,10 @@ FRONTEND_RUNTIME_FILES = (
     "frontend/styles/app.css",
     "frontend/styles/legacy.css",
     "frontend/styles/visual-skills.css",
+    "frontend/styles/pbr.css",
+    "frontend/scripts/pbr-renderer.js",
+    "frontend/scripts/pbr-workflow.js",
+    "frontend/scripts/pbr-studio.js",
     "frontend/assets/title_logo.png",
     "frontend/scripts/visual-skill-catalog.js",
     "frontend/scripts/visual-skills.js",

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DJYX_APITOOL</title>
     <link rel="stylesheet" href="styles/app.css?v=47">
-    <link rel="stylesheet" href="styles/visual-skills.css?v=8">
+    <link rel="stylesheet" href="styles/visual-skills.css?v=10">
+    <link rel="stylesheet" href="styles/pbr.css?v=2">
     <link rel="stylesheet" href="styles/legacy.css?v=1" media="not all" data-legacy-styles-disabled>
 </head>
 <body>
@@ -352,6 +353,7 @@
                             <button type="button" id="imageSkillBack" aria-label="返回风格库" data-image-tip="返回风格库" hidden><i data-lucide="arrow-left" aria-hidden="true"></i></button>
                             <h2 id="imageSkillTitle">视觉风格</h2>
                         </div>
+                        <button id="pbrLaunch" type="button" hidden aria-label="预览 PBR 示例" data-image-tip="打开打光台，预览示例或载入本地图。"><i data-lucide="box"></i></button>
                         <button type="button" id="imageSkillClose" aria-label="关闭风格面板" data-image-tip="关闭风格面板"><i data-lucide="x" aria-hidden="true"></i></button>
                     </header>
                     <div id="imageSkillCategories" class="visual-skill-category-bar">
@@ -857,6 +859,7 @@
                             <button type="button" id="imageViewerZoomLabel" onclick="resetImageViewer()" title="恢复适合窗口" aria-label="恢复适合窗口">100%</button>
                             <button type="button" onclick="zoomImageViewer(1)" title="放大" aria-label="放大"><i data-lucide="zoom-in" aria-hidden="true"></i></button>
                         </div>
+                        <button type="button" id="pbrViewer" hidden onclick="MirraPBR.openResult()" title="材质打光台" aria-label="材质打光台"><i data-lucide="sun" aria-hidden="true"></i></button>
                         <button type="button" id="saveEditedImageButton" onclick="saveEditedImage()" title="另存为" aria-label="另存为"><i data-lucide="download" aria-hidden="true"></i></button>
                         <button type="button" class="image-viewer-close" onclick="closeImageResultModal()" title="关闭图片" aria-label="关闭图片"><i data-lucide="x" aria-hidden="true"></i></button>
                     </div>
@@ -966,18 +969,21 @@
     <script src="vendor/lucide/lucide.min.js"></script>
     <script src="scripts/modules/00-core-ui.js?v=2"></script>
     <script src="scripts/modules/01-app-state.js?v=5"></script>
-    <script src="scripts/modules/02-image-controls.js?v=17"></script>
-    <script src="scripts/modules/03-image-reasoning.js?v=7"></script>
-    <script src="scripts/modules/04-image-stream-rendering.js?v=5"></script>
-    <script src="scripts/modules/05-image-events-sessions.js?v=10"></script>
+    <script src="scripts/modules/02-image-controls.js?v=18"></script>
+    <script src="scripts/modules/03-image-reasoning.js?v=8"></script>
+    <script src="scripts/modules/04-image-stream-rendering.js?v=6"></script>
+    <script src="scripts/modules/05-image-events-sessions.js?v=12"></script>
     <script src="scripts/modules/06-backend-bridge.js?v=2"></script>
     <script src="scripts/modules/07-page-initializer.js?v=5"></script>
     <script src="scripts/modules/08-window-settings-updates.js?v=4"></script>
     <script src="scripts/modules/09-modals-input-refresh.js?v=1"></script>
     <script src="scripts/modules/10-dashboard-rendering.js?v=3"></script>
     <script src="scripts/modules/11-theme-bootstrap.js?v=1"></script>
-    <script src="scripts/visual-skill-catalog.js?v=10"></script>
-    <script src="scripts/visual-skills.js?v=7"></script>
+    <script src="scripts/visual-skill-catalog.js?v=14"></script>
+    <script src="scripts/pbr-renderer.js?v=1"></script>
+    <script src="scripts/pbr-workflow.js?v=1"></script>
+    <script src="scripts/pbr-studio.js?v=2"></script>
+    <script src="scripts/visual-skills.js?v=11"></script>
     <script src="scripts/modules/12-bootstrap.js?v=1"></script>
 
 

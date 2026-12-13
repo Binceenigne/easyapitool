@@ -123,7 +123,7 @@ class WindowStateMixin:
             timer.cancel()
         if size is None:
             size = self._current_window_size()
-        if not self._window_is_normal():
+        if size == getattr(self, "_last_saved_window_size", None) or not self._window_is_normal():
             return
         try:
             self.set_window_size(*size)

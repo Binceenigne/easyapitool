@@ -270,6 +270,38 @@ class ImageFilesMixin:
             return {"ok": False, "error": f"删除图片集失败：{exc}"}
         return {"ok": True, "setId": str(set_id), "sessionId": str(session_id)}
 
+    def save_pbr_export(self, data_url: str, name: str) -> dict[str, Any]:
+        if not self.window:
+            return {"ok": False, "error": "应用窗口尚未就绪"}
+        header, _, encoded = str(data_url or "").partition(",")
+        export_types = {
+            "data:image/png;base64": (".png", b"\x89PNG\r\n\x1a\n", "PNG 图片 (*.png)"),
+            "data:application/zip;base64": (".zip", b"PK\x03\x04", "PBR 贴图 (*.zip)"),
+        }
+        if header not in export_types or len(encoded) > 128 * 1024 * 1024:
+            return {"ok": False, "error": "导出格式无效或文件过大"}
+        extension, signature, file_type = export_types[header]
+        try:
+            payload = base64.b64decode(encoded, validate=True)
+            if not payload.startswith(signature):
+                raise ValueError("导出数据无效")
+            stem = "".join(c for c in Path(str(name)).stem if c.isascii() and (c.isalnum() or c in "-_"))
+            selected = self.window.create_file_dialog(
+                webview.FileDialog.SAVE,
+                directory=str(windows_pictures_dir()),
+                save_filename=(stem[:64] or "Mirra-PBR") + extension,
+                file_types=(file_type,),
+            )
+            if not selected:
+                return {"ok": True, "cancelled": True}
+            destination = Path(selected if isinstance(selected, str) else selected[0])
+            if destination.suffix.lower() != extension:
+                return {"ok": False, "error": f"请选择 {extension} 文件"}
+            destination.write_bytes(payload)
+            return {"ok": True, "path": str(destination)}
+        except (ValueError, OSError, binascii.Error) as exc:
+            return {"ok": False, "error": str(exc)}
+
     def save_edited_image(self, source_path: str) -> dict[str, Any]:
         if not self.window:
             return {"ok": False, "error": "应用窗口尚未就绪"}

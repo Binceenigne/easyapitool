@@ -53,6 +53,7 @@
         }
 
         window.applyImageGenerationEvent = function(event) {
+            if (MirraPBRFlow.intercept(event)) return;
             if (event?.type?.startsWith('prompt_polish_')) {
                 if (event.type === 'prompt_polish_delta') {
                     const prompt = document.getElementById('imageEditPrompt');
@@ -386,7 +387,7 @@
         };
 
         function notifyImageGenerationCompleted(set) {
-            if (!set || set.completionNotified) return;
+            if (!set || set.completionNotified || (set.pbr && set.status !== 'completed')) return;
             const completedCount = set.items.filter(item => item.status === 'completed').length;
             if (!completedCount) return;
             set.completionNotified = true;
@@ -483,6 +484,7 @@
                     path: item.path
                 });
             });
+            if (set.pbr?.running && result.ok) set.status = 'running';
             set.justCompleted = set.justCompleted === true
                 || wasRunning && set.status === 'completed' && set.expanded !== true;
             renderImageGenerationSets();
@@ -656,7 +658,7 @@
             set.stopRequested = true;
             renderImageGenerationSets();
             try {
-                const result = await window.pywebview.api.cancel_image_generation(set.requestId || set.setId);
+                const result = await window.pywebview.api.cancel_image_generation(set.pbr?.currentId || set.requestId || set.setId);
                 if (!result.ok) throw new Error(result.error || '无法停止图片任务');
                 await closeImageGenerationStopModal();
             } catch (error) {
@@ -691,7 +693,8 @@
             try {
                 for (const set of pendingSets) {
                     try {
-                        const result = await window.pywebview.api.delete_image_set(set.sessionId || set.setId, set.setId);
+                        const result = set.pbr ? await MirraPBRFlow.remove(set)
+                            : await window.pywebview.api.delete_image_set(set.sessionId || set.setId, set.setId);
                         if (!result.ok) throw new Error(result.error || '删除图片集失败');
                         deletedSetIds.push(set.setId);
                         if (window.imageEditState.editSession?.setId === set.setId) exitImageEditSession();
@@ -720,7 +723,7 @@
                 const result = await window.pywebview.api.list_image_sets();
                 if (!result.ok) throw new Error(result.error || '无法读取图片集历史');
                 const existing = new Map(window.imageEditState.resultSets.map(set => [set.setId, set]));
-                (result.sets || []).forEach(set => {
+                MirraPBRFlow.group(result.sets || []).forEach(set => {
                     const current = existing.get(set.setId);
                     if (!current) {
                         existing.set(set.setId, {
@@ -810,6 +813,8 @@
         async function setImageViewerSource(result, preferFullImage = false) {
             if (!result) return;
             window.imageEditState.viewerResult = result;
+            document.getElementById('pbrViewer').hidden = activeImageTier()?.visualSkills === false
+                || ['partial', 'reference'].includes(result.status) || ['gif', 'svg'].includes(String(result.format).toLowerCase());
             document.getElementById('imageResultModalCanvas')?.classList.toggle(
                 'is-transparency-preview',
                 result.transparency === 'transparent'
@@ -996,6 +1001,8 @@
             const promptInput = document.getElementById('imageEditPrompt');
             const prompt = promptInput.value.trim();
             if (!activeKey) return showToast('请先添加并选择一个有效的 API Key', 'error');
+            const pbr = imageVisualSkills.materialOptions();
+            if (pbr) return MirraPBRFlow.submit({ pbr, prompt, activeKey, files, session });
             if (!prompt) {
                 promptInput.focus();
                 return showToast('请输入生图提示词', 'error');

@@ -5,7 +5,7 @@ const imageVisualSkills = (() => {
     const categories = [
         ['all', '全部'], ['photography', '写实摄影'], ['illustration', '插画创作'],
         ['design', '平面设计'], ['commerce', '电商产品'], ['engineering', '工程制图'],
-        ['games', '游戏像素'], ['spaces', '建筑空间']
+        ['pbr', 'PBR 材质'], ['games', '游戏像素'], ['spaces', '建筑空间']
     ];
     const categoryStorageKey = 'mirra.visualSkills.category.v1';
     const motionEase = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -57,6 +57,7 @@ const imageVisualSkills = (() => {
 
     function renderCategories() {
         document.getElementById('imageSkillCategories').hidden = Boolean(editor);
+        document.getElementById('pbrLaunch').hidden = !!editor || category !== 'pbr' || !!lockReason();
         document.querySelectorAll('#imageSkillTabs [role="tab"]').forEach(button => {
             const active = button.dataset.skillCategory === category;
             button.setAttribute('aria-selected', String(active));
@@ -136,6 +137,12 @@ const imageVisualSkills = (() => {
         return activeRecipes().some(({ agent }) => agent.length > 0);
     }
 
+    function materialOptions() {
+        const recipe = activeRecipes().find(({ skill }) => skill.id === 'pbr-material');
+        if (!recipe) return null;
+        return { preset: recipe.chosen.surface || recipe.chosen.scene };
+    }
+
     function pixelArtOptions() {
         const recipe = activeRecipes().find(({ skill }) => skill.postprocess === 'pixel-grid');
         return recipe ? { style: recipe.chosen.style, palette: recipe.chosen.palette } : null;
@@ -192,6 +199,9 @@ const imageVisualSkills = (() => {
     }
 
     function reasoningIssue() {
+        if (materialOptions() && (!imageTierFeature('imageEditing') || !imageReferenceLimit() || !imageTierAllows('formats', 'png'))) {
+            return '生成配套贴图需要参考图编辑权限和 PNG 格式';
+        }
         if (!requiresAgent()) return '';
         return imageEditState.reasoningMode === 'instant'
             ? 'Agent 风格需要 Flash 或其他已开放的思维模式' : '';
@@ -389,6 +399,11 @@ const imageVisualSkills = (() => {
         const reason = lockReason(agentInstructions(skill, chosen).length > 0);
         if (reason) return showToast(reason, 'info');
         const editing = selected.has(skill.id);
+        if (skill.id.startsWith('pbr-') || skill.postprocess === 'pixel-grid') {
+            for (const id of selected.keys()) {
+                if (id.startsWith('pbr-') || catalog.get(id).postprocess === 'pixel-grid') selected.delete(id);
+            }
+        }
         selected.set(skill.id, { ...chosen });
         close(false);
         updateSelection();
@@ -403,6 +418,11 @@ const imageVisualSkills = (() => {
         syncImageReasoningLabels();
         renderEditImageList();
         setImageOutputFormat(imageEditState.preferredImageFormat, false);
+        if (!imageEditState.activeRequests.size) {
+            const status = document.getElementById('imageEditStatus');
+            if (materialOptions()) status.textContent = 'PBR · 输入描述或添加参考图，自动生成 4 张配套贴图';
+            else if (status.textContent.startsWith('PBR ·')) status.textContent = '填写提示词即可生成，参考图可选';
+        }
     }
 
     function renderCards(list) {
@@ -430,8 +450,9 @@ const imageVisualSkills = (() => {
             edit.setAttribute('aria-expanded', 'false');
             const label = document.createElement('span');
             label.className = 'visual-skill-package-name';
-            label.textContent = skill.name;
-            edit.append(label, thumbnail(skill));
+            const variant = skill.id === 'pbr-material' ? choiceList(skill, chosen) : [];
+            label.textContent = variant[0]?.name || skill.name;
+            edit.append(label, thumbnail(skill, variant.at(-1)));
             if (agent || editHint) {
                 const badge = document.createElement('span');
                 badge.className = agent ? 'visual-skill-agent-badge' : 'visual-skill-edit-badge';
@@ -504,7 +525,7 @@ const imageVisualSkills = (() => {
         root.inert = false;
         opener.setAttribute('aria-expanded', 'true');
         position();
-        if (skill) begin(skill, '');
+        if (skill?.steps.length) begin(skill, '');
         else render();
         if (motionEnabled()) panelMotion = root.animate([start, openFrame], { duration: 180, easing: motionEase });
     }
@@ -540,12 +561,19 @@ const imageVisualSkills = (() => {
         document.body.append(root);
         grid = document.getElementById('imageSkillGrid');
         initCategories();
+        document.getElementById('pbrLaunch').addEventListener('click', () => {
+            close();
+            void MirraPBR.open();
+        });
         const trigger = document.getElementById('imageSkillButton');
         trigger.addEventListener('click', () => open(trigger));
         document.getElementById('clearImagePromptButton').addEventListener('click', clearPrompt);
         document.getElementById('clearImageReferencesButton').addEventListener('click', clearReferences);
         document.getElementById('imageSkillClose').addEventListener('click', () => close());
-        document.getElementById('imageSkillBack').addEventListener('click', () => { editor = null; render('left'); });
+        document.getElementById('imageSkillBack').addEventListener('click', () => {
+            editor = null;
+            render('left');
+        });
         document.getElementById('imageSkillNext').addEventListener('click', nextStep);
         document.getElementById('imageSkillPrevious').addEventListener('click', () => {
             if (editor?.index > 0) { editor.index -= 1; render('left'); }
@@ -558,5 +586,5 @@ const imageVisualSkills = (() => {
         renderEditImageList();
     }
 
-    return { init, close, renderCards, syncPermissions, count: () => selected.size, requiresAgent, reasoningIssue, compose, pixelArtOptions };
+    return { init, close, renderCards, syncPermissions, count: () => selected.size, requiresAgent, reasoningIssue, compose, pixelArtOptions, materialOptions };
 })();

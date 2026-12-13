@@ -1587,7 +1587,8 @@ class StaticAssetCacheTests(unittest.TestCase):
         self.assertNotEqual(cache.release_id, self.cache.release_id)
         self.assertTrue(cache.is_ready())
         for relative in ("frontend/styles/visual-skills.css", "frontend/scripts/visual-skill-catalog.js",
-                         "frontend/scripts/visual-skills.js", thumbnail):
+                         "frontend/scripts/visual-skills.js", "frontend/styles/pbr.css",
+                         "frontend/scripts/pbr-renderer.js", "frontend/scripts/pbr-studio.js", thumbnail):
             cached = cache.release_dir / relative
             self.assertEqual(cached.read_bytes(), (self.bundle / relative).read_bytes())
         (cache.release_dir / thumbnail).write_bytes(b"damaged")
@@ -1691,7 +1692,7 @@ class StaticAssetCacheTests(unittest.TestCase):
         self.assertIn('id="imageGenerationStopModal"', page)
         self.assertIn('role="alertdialog"', page)
         self.assertIn("activeRequests: new Map()", page)
-        self.assertIn("cancel_image_generation(set.requestId || set.setId)", page)
+        self.assertIn("cancel_image_generation(set.pbr?.currentId || set.requestId || set.setId)", page)
         self.assertIn("requestStopImageGeneration(set.setId)", page)
         self.assertIn("stopButton.className = 'is-stop'", page)
         self.assertIn("set.justCompleted = set.justCompleted === true", page)
@@ -2635,6 +2636,46 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(len(result["files"]), 16)
         self.assertIn("仅导入前 16 张", result["warning"])
         self.assertIn("1 张图片超过 50 MB，未导入", result["warning"])
+
+    def test_pbr_rounds_share_the_persisted_base_and_survive_history_reload(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            controller = app.AppController.__new__(app.AppController)
+            controller.store = SimpleNamespace(
+                latest_payload=lambda key: None,
+                get_key_record=lambda key: {"id": key, "base_url": "https://example.test/v1"},
+                get_secret=lambda key: "unused",
+            )
+            root_id = "pbr-scene-" + "f" * 32
+            ids = [root_id] + ["pm-" + k + "-" + "a" * 32 for k in ("normal", "depth", "orm")]
+            outputs = []
+
+            def generate(*args, **kwargs):
+                path = root / f"test-{len(outputs)}.png"
+                Image.new("RGB", (32, 32), (len(outputs), 40, 60)).save(path)
+                return {"ok": True, "path": str(path), "uri": path.as_uri(), "format": "png",
+                        "width": 32, "height": 32, "actualSize": "32x32"}
+
+            controller.image_generator = SimpleNamespace(generate=Mock(side_effect=generate))
+            with patch.object(controller_image_reasoning, "app_data_dir", return_value=root / "data"), \
+                    patch.object(controller_image_files, "generated_pictures_dir", return_value=root / "Pictures"):
+                for index, request_id in enumerate(ids):
+                    result = controller.generate_image("key", "PBR material", outputs[:1], {
+                        "requestId": request_id, "sessionId": root_id, "originalPrompt": f"Map {index}",
+                        "size": "1024x1024", "quality": "medium", "output_format": "png",
+                        "background": "opaque", "imageCount": 1, "reasoningMode": "instant",
+                    })
+                    self.assertTrue(result["ok"], result.get("error"))
+                    outputs.append(result["items"][0]["path"])
+                history = controller.list_image_sets()["sets"]
+                self.assertCountEqual([item["setId"] for item in history], ids)
+                self.assertEqual({item["sessionId"] for item in history}, {root_id})
+                self.assertEqual(len(set(outputs)), 4)
+                for path in outputs:
+                    self.assertTrue(controller.load_generated_image(path)["ok"])
+                for request_id in reversed(ids):
+                    self.assertTrue(controller.delete_image_set(root_id, request_id)["ok"])
+                self.assertEqual(controller.list_image_sets()["sets"], [])
 
     def test_generate_image_uses_selected_key_and_generation_service(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -3844,6 +3885,37 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(controller.maximized)
         controller._set_window_corner.assert_called_once_with(False)
         controller._push_window_state.assert_called_once_with()
+
+    def test_native_close_does_not_block_the_webview_or_dispatch_twice(self):
+        import threading
+
+        controller = app.AppController.__new__(app.AppController)
+        controller.stopping = threading.Event()
+        controller._native_close_lock = threading.Lock()
+        controller._flush_window_size = Mock()
+        controller.store = SimpleNamespace(get_close_action=lambda: "ask")
+        entered, release = threading.Event(), threading.Event()
+        caller = threading.get_ident()
+        callbacks = []
+
+        def show_modal(script):
+            callbacks.append((threading.get_ident(), script))
+            entered.set()
+            release.wait(2)
+
+        controller.window = SimpleNamespace(evaluate_js=show_modal)
+        try:
+            self.assertIs(controller._on_closing(), False)
+            self.assertTrue(entered.wait(1))
+            self.assertIs(controller._on_closing(), False)
+            self.assertEqual(len(callbacks), 1)
+            self.assertNotEqual(callbacks[0][0], caller)
+            self.assertIn("openCloseActionModal", callbacks[0][1])
+            controller.stopping.set()
+            self.assertIsNone(controller._on_closing())
+            controller._flush_window_size.assert_not_called()
+        finally:
+            release.set()
 
     def test_tray_close_action_defers_window_hide_outside_api_callback(self):
         mock = __import__("unittest.mock").mock

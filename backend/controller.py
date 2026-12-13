@@ -47,6 +47,7 @@ class AppController(WindowStateMixin, ImageFilesMixin, WorkersWindowMixin, Updat
             saved_window_size["height"],
         )
         self._window_size_lock = threading.Lock()
+        self._native_close_lock = threading.Lock()
         self._pending_window_size: tuple[int, int] | None = None
         self._window_size_timer: threading.Timer | None = None
         self.drag_restore_suppressed_until = 0.0

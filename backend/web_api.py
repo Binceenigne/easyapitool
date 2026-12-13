@@ -28,6 +28,14 @@ class WebApi:
     def load_generated_image(self, source_path: str) -> dict[str, Any]:
         return self._controller.load_generated_image(source_path)
 
+    def load_pbr_sample(self, key: str) -> str:
+        # The desktop view runs from file://. Supply canvas-safe, local demo images.
+        if key not in ("photo", "normal", "depth", "orm", "base", "stone",
+                       "stone-normal", "stone-depth", "stone-orm", "stone-base"):
+            raise ValueError("未知材质样例")
+        path = self._controller.asset_cache.release_dir / "frontend/assets/visual-skills/pbr" / f"{key}.webp"
+        return "data:image/webp;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+
     def copy_generated_image(self, source_path: str) -> dict[str, Any]:
         return self._controller.copy_generated_image(source_path)
 
@@ -154,6 +162,9 @@ class WebApi:
 
     def save_edited_image(self, source_path: str) -> dict[str, Any]:
         return self._controller.save_edited_image(source_path)
+
+    def save_pbr_export(self, data_url: str, name: str) -> dict[str, Any]:
+        return self._controller.save_pbr_export(data_url, name)
 
     def export_image_sets(self, selected_sets: Any) -> dict[str, Any]:
         return self._controller.export_image_sets(selected_sets)

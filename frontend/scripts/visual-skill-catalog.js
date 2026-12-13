@@ -5795,5 +5795,112 @@ const IMAGE_VISUAL_SKILLS = [
       "commerce",
       "spaces"
     ]
+  },
+  {
+    "id": "pbr-material",
+    "name": "PBR 材质",
+    "title": "PBR 材质",
+    "summary": "选择场景，通过文字描述或参考图生成底色、法线、深度和 ORM 贴图。",
+    "prompt": "生成一张供后续提取 PBR 贴图的底色图，保持材质、构图与空间关系清晰。",
+    "cover": "effects/pbr-light.webp",
+    "tags": [
+      "pbr"
+    ],
+    "steps": [
+      {
+        "id": "scene",
+        "name": "场景",
+        "choices": [
+          {
+            "id": "auto",
+            "name": "随风格",
+            "summary": "按描述、参考图和叠加的风格确定场景，保留画面构图。",
+            "prompt": "根据主题、参考图和叠加的视觉风格决定场景与表现方式，保留主体、空间结构和材质细节。",
+            "cover": "effects/pbr-maps.webp"
+          },
+          {
+            "id": "scene",
+            "name": "深度场景",
+            "summary": "用前中远景表现空间距离，适合道路、建筑与风景。",
+            "prompt": "保留完整场景和透视，明确近景、中景与远景的空间关系。",
+            "cover": "effects/engineering-architecture-perspective.webp"
+          },
+          {
+            "id": "photo",
+            "name": "静物摄影",
+            "summary": "分开物体材质和背景，保留真实色彩。保留完整构图，在立体画面中重新打光。",
+            "prompt": "真实产品摄影，明确相邻材质边界，表面细节清晰，保留物体接触关系。",
+            "cover": "effects/pbr-photo.webp"
+          },
+          {
+            "id": "paint",
+            "name": "插画场景",
+            "summary": "用前中远景制造可打光的空间层次。保留完整构图，在立体画面中重新打光。",
+            "prompt": "保持手绘笔触与色块语言，以遮挡清楚地分开前中远景，避免重雾和模糊。",
+            "cover": "effects/pbr-paint.webp"
+          },
+          {
+            "id": "relief",
+            "name": "浅浮雕",
+            "summary": "让刻线、凸面和凹槽在侧光下显形。保留完整构图，在立体画面中重新打光。",
+            "prompt": "正对浅浮雕作品，用连贯高差、圆角倒边与刻槽构成清晰起伏，保留雕刻材质。",
+            "cover": "effects/pbr-relief.webp"
+          },
+          {
+            "id": "surface",
+            "name": "无缝材质",
+            "summary": "提取一块可平铺的表面，默认用材质球预览。",
+            "prompt": "把主题转为可在上下左右连续平铺的漫反射底色纹理，正交俯视，平面采样，铺满至边缘，四边图案尺度和颜色连续。保留材质本色与纹理，去除方向光、高光和投影，无道具、球体、文字、水印或边框。",
+            "cover": "effects/pbr-material.webp"
+          }
+        ]
+      },
+      {
+        "id": "surface",
+        "name": "表面材质",
+        "choices": [
+          {
+            "id": "custom",
+            "name": "随风格",
+            "summary": "按主题或参考图保留独特的色泽和表面工艺。",
+            "prompt": "按主题或参考图保留原有色彩、独特纹理和表面工艺。",
+            "cover": "effects/pbr-custom.webp"
+          },
+          {
+            "id": "stone",
+            "name": "釉面砖",
+            "summary": "手工砖的窑变、细小冰裂纹和灰缝。",
+            "prompt": "手作釉面方砖，细微窑变与冰裂纹，自然薄灰缝，边缘相邻灰缝拼接后等宽。",
+            "cover": "effects/pbr-stone.webp"
+          },
+          {
+            "id": "metal",
+            "name": "氧化铜",
+            "summary": "铜绿与裸铜交错，适合查看金属反光。",
+            "prompt": "旧铜表面有不规则铜绿、细小划痕与磨损露出的暖铜色，腐蚀层和金属层边界清晰。",
+            "cover": "effects/pbr-metal.webp"
+          },
+          {
+            "id": "wood",
+            "name": "拼花木",
+            "summary": "沿木片排列真实木纹与拼接线。",
+            "prompt": "胡桃木人字拼花，年轮沿每段木条延伸，细拼缝，控制木条接缝和跨边界连续性。",
+            "cover": "effects/pbr-wood.webp"
+          },
+          {
+            "id": "cloth",
+            "name": "斜纹布",
+            "summary": "近看经纬线，远看织物的斜向纹路。",
+            "prompt": "微距纺织物，斜纹组织，纱线交叠次序与间距一致，有轻微纤维色差，表面平整无褶皱。",
+            "cover": "effects/pbr-cloth.webp"
+          }
+        ],
+        "when": {
+          "scene": [
+            "surface"
+          ]
+        }
+      }
+    ]
   }
 ];

@@ -311,18 +311,30 @@ class WorkersWindowMixin:
         update_window_maximized_bounds(self.window)
 
     def _on_closing(self) -> bool | None:
-        self._flush_window_size()
         if self.stopping.is_set():
             return None
-        self._handle_close_request()
+        # WinForms calls this synchronously on its message thread. WebView2 needs
+        # that same thread to complete evaluate_js (including the close dialog).
+        # Cancel this native close now, then dispatch the user's preference.
+        if self._native_close_lock.acquire(blocking=False):
+            threading.Thread(
+                target=self._dispatch_native_close, name="window-close", daemon=True
+            ).start()
         return False
 
+    def _dispatch_native_close(self) -> None:
+        try:
+            if not self.stopping.is_set():
+                self._handle_close_request()
+        finally:
+            self._native_close_lock.release()
+
     def _handle_close_request(self, selection: str | None = None) -> str:
-        self._flush_window_size()
         action = selection or self.store.get_close_action()
         if action == "exit":
             threading.Timer(0.05, self.exit_app).start()
         elif action == "tray":
+            self._flush_window_size()
             threading.Timer(0.01, self.hide_window).start()
         elif self.window:
             try:

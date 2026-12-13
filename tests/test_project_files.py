@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import io
 import json
 import tempfile
@@ -23,6 +24,23 @@ def animated_gif() -> bytes:
 
 
 class ProjectFilesTests(unittest.TestCase):
+    def test_pbr_exports_require_a_matching_type_and_dialog_destination(self):
+        with tempfile.TemporaryDirectory() as temp:
+            files = ImageFilesMixin()
+            output = Path(temp) / "Material.zip"
+            files.window = SimpleNamespace(create_file_dialog=lambda *args, **kwargs: [str(output)])
+            raw = b"PK\x03\x04" + bytes(range(256))
+            url = "data:application/zip;base64," + base64.b64encode(raw).decode()
+            self.assertFalse(files.save_pbr_export(url.replace("application/zip", "image/png"), "invalid.png")["ok"])
+            self.assertFalse(output.exists())
+            self.assertTrue(files.save_pbr_export(url, "Material.zip")["ok"])
+            self.assertEqual(output.read_bytes(), raw)
+            files.window.create_file_dialog = lambda *args, **kwargs: None
+            self.assertTrue(files.save_pbr_export(url, "Material.zip")["cancelled"])
+            files.window.create_file_dialog = lambda *args, **kwargs: str(output.with_suffix(".exe"))
+            self.assertFalse(files.save_pbr_export(url, "Material.zip")["ok"])
+            self.assertFalse(output.with_suffix(".exe").exists())
+
     def test_vector_and_animation_references_are_rasterized_without_changing_original(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
