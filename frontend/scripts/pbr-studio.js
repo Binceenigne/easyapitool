@@ -2,7 +2,9 @@
 window.MirraPBR = (() => {
     const labels=['打光','底色','法线','深度','遮蔽','粗糙度','金属度','ORM','原图'];
     const files=['Preview','BaseColor','NormalGL','Depth','AO','Roughness','Metallic','ORM','Source'];
-    const slots=['','base','normal','depth','orm','orm','orm','orm','original'];
+    const slots=['','base','normal','depth','ao','rough','metal','orm','original'];
+    const scalarKeys=slots.slice(4,7);
+    const entireSet=[1,2,3,4,5,6];
     const descriptions=[
         '拖动光源，查看实时光照。','材质固有色，尽量不带高光和阴影。','OpenGL 切线法线，绿色朝上。若凹凸相反，尝试翻转绿通道。',
         '白近黑远，影响平面视差。没有法线时也用于推算表面起伏。','环境遮蔽，凹槽与接触处较暗。对应 ORM 的红通道。',
@@ -39,6 +41,13 @@ window.MirraPBR = (() => {
     const status=(message,bad=false)=>{
         const out=$('.pb-status'); out.textContent=message; out.classList.toggle('pb-error',bad);
     };
+    function mapRow(i){
+        return `<div class="pb-map" data-map="${i}">
+            <button data-inspect="${i}" title="${descriptions[i]}">${labels[i]}<small></small></button>
+            <button data-import="${i}" title="导入${labels[i]}贴图">导入</button>
+            ${i===7?'':`<button data-ai="${i}" title="用当前模型生成一张${labels[i]}，会消耗额度" ${inApp()?'':'hidden'}>${icon('star')}提取</button>`}
+            <button data-remove="${i}" title="还原${labels[i]}" aria-label="还原${labels[i]}">${icon('restore')}</button></div>`;
+    }
     function markup(){
         return `<header class="pb-head"><button data-do="close" title="返回" aria-label="返回">${icon('back')}返回</button><strong>材质打光台</strong><div class="pb-files">
             <button data-do="load">${icon('folder')}载入底图</button><button data-do="zip">${icon('layers')}导出贴图</button>
@@ -66,18 +75,18 @@ window.MirraPBR = (() => {
           <label class="pb-flip"><input type="checkbox" data-toggle="flipY">翻转法线绿通道</label></div>
           <div class="pb-block pb-channels">
             <div class="pb-title">${icon('layers')}贴图管理<button data-do="extract-all" ${inApp()?'':'hidden'}>${icon('star')}整套提取</button></div>
-            <div class="pb-map-list">${[1,2,3,7].map(i=>`<div class="pb-map" data-map="${i}">
-            <button data-inspect="${i}" title="${descriptions[i]}">${labels[i]}<small></small></button>
-            <button data-import="${i}" title="导入${labels[i]}贴图">导入</button>
-            <button data-ai="${i}" title="用当前模型生成一张${labels[i]}，会消耗额度" ${inApp()?'':'hidden'}>${icon('star')}提取</button>
-            <button data-remove="${i}" title="还原${labels[i]}" aria-label="还原${labels[i]}">${icon('restore')}</button></div>`).join('')}</div>
-            <div class="pb-note">${inApp()?'AI 提取按生图计费。':''}本地估算基于明暗，AI 贴图可能错位。导出含七张贴图和 glTF 材质样例。</div>
+            <div class="pb-map-list">${[1,2,3].map(mapRow).join('')}
+              <details class="pb-orm-group" open><summary>ORM 材质通道</summary>
+                ${[4,5,6,7].map(mapRow).join('')}
+                <div class="pb-note">R 环境遮蔽 · G 粗糙度 · B 金属度。三张灰度图在本地合成一张 ORM。</div>
+              </details></div>
+            <div class="pb-note">${inApp()?'AI 提取按生图计费。':''}材质数值为估算值，请核对贴图边缘。导出含七张贴图和 glTF 材质样例。</div>
             <label class="pb-switch pb-clean" title="从周围的材质颜色估计反光处的底色，不改动原图。">抑制原图高光<input type="checkbox" role="switch"></label>
           </div>
           <div class="pb-examples"><span>试用样例</span><button data-do="owl">陶瓷猫头鹰</button><button data-do="stone">釉面砖</button></div>
         </aside></div>
         <div class="pb-progress" hidden><span></span><button data-do="cancel">停止提取</button></div>
-        <dialog class="pb-confirm"><strong>提取材质贴图</strong><p></p><form method="dialog"><button value="cancel">取消</button><button value="ok">确认提取</button></form></dialog>
+        <dialog class="pb-confirm"><strong>提取材质贴图</strong><p></p><label class="pb-parallel"><input type="checkbox" checked>并发提取贴图</label><form method="dialog"><button value="cancel">取消</button><button value="ok">确认提取</button></form></dialog>
         <input class="pb-input" type="file" hidden accept="image/png,image/jpeg,image/webp">`;
     }
     function sync(){
@@ -97,13 +106,14 @@ window.MirraPBR = (() => {
         $('.pb-shadow-controls').hidden=!state.shadows;
         $('.pb-clean').hidden=!maps.original;
         $('.pb-clean input').checked=!!maps.estimated&&maps.base===maps.estimated;
-        $('.pb-kind').textContent=maps.orm?'ORM 偏移 · 0.50 原值':'本地估算';
+        $('.pb-kind').textContent=maps.orm?'贴图偏移 · 0.50 原值':'本地估算';
         $('input[type=color]').value=state.color;
         for(const el of all('[data-tint]'))el.setAttribute('aria-pressed',el.dataset.tint===state.color);
         for(const row of all('.pb-map')){
             const k=slots[row.dataset.map];
-            row.querySelector('small').textContent=sources[k]||(k==='base'?'原图':'本地估算');
-            row.querySelector('[data-remove]').disabled=!maps[k]||!!busy;
+            const component=scalarKeys.indexOf(k), packed=component>=0&&hasScalar(maps,component);
+            row.querySelector('small').textContent=sources[k]||(packed?'来自 ORM':k==='base'?'原图':'本地估算');
+            row.querySelector('[data-remove]').disabled=!(packed||maps[k])||!!busy;
         }
         $('.pb-source').textContent=sourceName+'  /  '+labels[channel];
         $('.pb-size').textContent=renderer?.w?renderer.w+' × '+renderer.h:'';
@@ -254,14 +264,53 @@ window.MirraPBR = (() => {
         maps.base=maps.estimated;
         sources.base=maps.rawBase?maps.baseLabel+' · 去光':'本地去光';
     }
+    function hasScalar(target,index){
+        return !!target.orm && (!target.mask || !!target.mask[index]);
+    }
+    // Keep a single data texture in memory. Update one byte per pixel, without
+    // applying a colour curve, multiplying by alpha or changing the other channels.
+    function writeScalar(target,index,source){
+        const {width,height}=target.original;
+        if(!target.orm){
+            if(!source)return;
+            const packed=document.createElement('canvas');
+            packed.width=width;packed.height=height;
+            target.orm=packed;target.mask=[0,0,0];
+        }
+        target.mask ||= [1,1,1];
+        target.mask[index]=source?1:0;
+        if(!target.mask.some(Boolean)){delete target.orm;delete target.mask;return}
+        if(!source)return;
+        const dst=target.orm.getContext('2d'),src=source.getContext('2d');
+        for(let y=0;y<height;y+=128){
+            const h=Math.min(128,height-y);
+            const row=dst.getImageData(0,y,width,h),data=row.data;
+            const gray=src.getImageData(0,y,width,h).data;
+            for(let j=0;j<data.length;j+=4){
+                data[j+index]=(54*gray[j]+183*gray[j+1]+19*gray[j+2]+128)>>8;
+                data[j+3]=255;
+            }
+            dst.putImageData(row,0,y);
+        }
+    }
     function replaceMap(i,c,from){
         const k=slots[i];
-        if(c){maps[k]=c;sources[k]=from}else{delete maps[k];delete sources[k]}
+        if(i>=4&&i<=6){
+            writeScalar(maps,i-4,c);
+            if(c)sources[k]=from;else delete sources[k];
+            if(maps.orm)sources.orm='本地合成';else delete sources.orm;
+            if(i===5)state.rough=.5;
+            if(i===6)state.metal=c ? .5 : 0;
+        }else if(c){maps[k]=c;sources[k]=from}else{delete maps[k];delete sources[k]}
         if(k==='base'){
             maps.estimated=null;maps.rawBase=c;maps.baseLabel=from;
-            if(!c||from==='AI 提取')useEstimate();
+            if(!c)useEstimate();
         }
-        if(k==='orm'){state.metal=c ? .5 : 0;state.rough=.5}
+        if(k==='orm'){
+            delete maps.mask;
+            for(const name of scalarKeys)delete sources[name];
+            state.metal=c ? .5 : 0;state.rough=.5;
+        }
         if(k==='normal'){state.bump=1;state.flipY=false}
         channel=0;
         refresh();
@@ -277,17 +326,21 @@ window.MirraPBR = (() => {
             // Decode into a private set before replacing the viewer's live maps.
             const target={w:next.original.width,h:next.original.height};
             for(const [key,item] of Object.entries(bundle.maps)){
-                next[key]=await decode(await resultUri(item),target);
+                const image=await decode(await resultUri(item),target);
+                if(scalarKeys.includes(key))writeScalar(next,scalarKeys.indexOf(key),image);
+                else next[key]=image;
             }
         }
         sourceName=name;
         maps=next;sources={};channel=0;
         if(bundle){
-            maps.rawBase=maps.original;
+            // The lit reference belongs to Original. Keep the extracted albedo intact.
+            maps.rawBase=maps.base||(bundle.legacy?maps.original:null);
             maps.baseLabel='AI 底色';
             for(const k of Object.keys(bundle.maps))sources[k]='AI 生成';
+            if(maps.mask)sources.orm='本地合成';
         }
-        if(!demo)useEstimate();
+        if(!maps.base)useEstimate();
         if(demo){
             for(const k of ['normal','depth','orm','base'])sources[k]='AI 样例';
             maps.rawBase=maps.base;maps.baseLabel='AI 样例';
@@ -298,10 +351,10 @@ window.MirraPBR = (() => {
             state.rough=({metal:.32,wood:.43,stone:.23,cloth:.88})[preset]??.5;
             state.metal=preset==='metal' ? .9 : 0;
         }
-        if(maps.orm){state.metal=.5;state.rough=.5}
+        if(maps.orm){state.metal=hasScalar(maps,2) ? .5 : 0;state.rough=.5}
         refresh();
         status((maps.original.scaled?'预览和导出已等比缩至 '+Math.max(renderer.w,renderer.h)+' px，原文件保留。':'')+
-            (demo?'样例含四张 AI 贴图。':bundle?(maps.normal&&maps.depth&&maps.orm?'已载入整套贴图。':'缺失通道使用本地估算。'):'')+'拖动光源，或切到「转动」查看表面。');
+            (demo?'样例含四张 AI 贴图。':bundle?(maps.rawBase&&maps.normal&&maps.depth&&maps.orm&&(!maps.mask||maps.mask.every(Boolean))?'已载入整套贴图。':'缺失通道使用本地估算。'):'')+'拖动光源，或切到「转动」查看表面。');
     }
     function choose(i){
         const input=$('.pb-input');input.value='';
@@ -336,21 +389,44 @@ window.MirraPBR = (() => {
         const key=getActiveKey()?.id;
         if(!key)return status('请先在客户端选择密钥',true);
         const names=indices.map(i=>labels[i]).join('、');
+        const option=confirmBox.querySelector('.pb-parallel');
+        option.hidden=indices.length<2;
         confirmBox.querySelector('p').textContent='将当前底图作为参考，使用 '+model+' 提取'+names+'。共提交 '+indices.length+' 个生图任务，按实际用量计费。生成成功后会替换对应贴图。';
         confirmBox.returnValue='cancel';
         confirmBox.showModal();
         await new Promise(resolve=>confirmBox.addEventListener('close',resolve,{once:true}));
         if(confirmBox.returnValue!=='ok')return;
         await task('ai',async()=>{
-            for(const [index,i] of indices.entries()){
-                if(model!==window.imageEditState.imageModel||key!==getActiveKey()?.id)throw Error('模型或密钥已切换，已停止提取');
-                $('.pb-progress span').textContent='正在提取'+labels[i]+' · '+(index+1)+' / '+indices.length;
-                if(!await extract(i))return;
+            if(!allowed()||!imageTierAllows('formats','png')||!imageReferenceLimit()||!imageGenerationAllowed()){
+                throw Error('请检查档位的改图、PNG 和当前模型权限');
             }
-            if(indices.length>1)status('四张贴图已应用，点击通道核对边缘。');
+            const batch=job=MirraPBRFlow.batchFor(key,option.querySelector('input').checked,labels);
+            let done=0;
+            const update=()=>{
+                const count=batch.active.size;
+                $('.pb-progress span').textContent=(batch.controller.signal.aborted?'正在停止':count?'正在提取 '+count+' 张':'等待提取')
+                    +' · 已完成 '+done+' / '+indices.length;
+            };
+            update();
+            try{
+                const input=maps.file||await api().import_reference_image(maps.original.toDataURL(),'PBR-source.png');
+                if(batch.controller.signal.aborted)return;
+                if(!input?.ok||!input.path)throw Error(input?.error||'无法准备底图');
+                maps.file=input;
+                const run=async(i,requestId)=>{
+                    if(model!==window.imageEditState.imageModel||key!==getActiveKey()?.id)throw Error('模型或密钥已切换');
+                    if(await extract(i,requestId,batch,input))done++;
+                };
+                const idFor=i=>crypto.randomUUID?.()||'pbr-map-'+i+'-'+Date.now();
+                await MirraPBRFlow.runBatch(batch,indices,idFor,run,update);
+                if(batch.controller.signal.aborted)return status('已停止提取，已完成的贴图已保留。');
+                const errors=Object.entries(batch.errors).map(([i,error])=>labels[i]+' · '+error);
+                if(errors.length)throw Error(errors.join(' / '));
+                if(indices.length>1)status('六张贴图已应用，ORM 已在本地合成。');
+            }finally{job=null}
         });
     }
-    async function extract(i){
+    async function extract(i,requestId,batch,input){
         const key=getActiveKey(),st=window.imageEditState;
         if(!key?.id)throw Error('请先在客户端选择密钥');
         if(!allowed()||!imageTierAllows('formats','png')||!imageReferenceLimit()||!imageGenerationAllowed()){
@@ -365,42 +441,35 @@ window.MirraPBR = (() => {
         }
         const size=imageRequestSize(aspectRatio,st.resolution);
         const model=st.imageModel,quality=st.quality,complexity=st.complexity,resolution=st.resolution;
-        const skill=PBR_MAP_RECIPE;
-        const prompt=skill.prompt+'\n'+skill.steps[0].choices.find(c=>c.id===slots[i]).prompt;
+        const prompt=MirraPBRFlow.mapPrompt(slots[i]);
         const title='PBR · '+labels[i]+'贴图';
-        const requestId=crypto.randomUUID?.()||'pbr-'+Date.now();
         const options={imageModel:model,quality,resolution,aspectRatio,size,originalPrompt:title,
             ...(imageModelFeatures().complexity&&complexity!=='auto'?{complexity}:{}),
             background:'opaque',transparency:'opaque',output_format:'png',imageCount:1,
             requestId,sessionId:requestId,reasoningMode:'instant',webSearchEnabled:false};
-        const current=job={requestId,aborted:false,started:false};
         status('正在提取'+labels[i]+'，可在贴图管理停止。');
         try{
-            const input=maps.file||await api().import_reference_image(maps.original.toDataURL(),'PBR-source.png');
-            if(!input?.ok||!input.path)throw Error(input?.error||'无法准备底图');
-            if(current.aborted)return;
-            maps.file=input;
             createImageGenerationSet(requestId,1,title,{...options,outputFormat:'png',roundNumber:1,reasoningStatus:'idle'});
             st.activeRequests.set(requestId,{requestId,sessionId:requestId,startedAt:Date.now()});
-            current.started=true;
             let result;
             try{result=await api().generate_image(key.id,prompt,[input.path],options)}
             catch(e){result={ok:false,error:e.message||String(e),items:[]}}
             if(!result?.items?.length)result={...result,ok:false,items:[{ok:false,error:result?.error||'未收到贴图'}]};
             syncImageGenerationResult(result,requestId);
-            if(result.cancelled||current.aborted){status('提取已停止');return}
+            if(batch.controller.signal.aborted)return;
+            if(result.cancelled)throw Error('提取已停止');
             const item=result.items.find(item=>item.ok);
             if(!item)throw Error(result.error||result.items[0].error||'未收到完整贴图');
             const c=await decode(await resultUri(item),true);
-            if(!current.aborted)replaceMap(i,c,'AI 提取');
-            return !current.aborted;
-        }finally{st.activeRequests.delete(requestId);job=null}
+            if(!batch.controller.signal.aborted)replaceMap(i,c,'AI 提取');
+            return !batch.controller.signal.aborted;
+        }finally{st.activeRequests.delete(requestId)}
     }
     async function cancel(){
         if(!job)return;
-        job.aborted=true;
-        status('已请求停止，未应用本次贴图。');
-        if(job.started)try{await api().cancel_image_generation(job.requestId)}catch(e){status('停止请求失败，请在图片集中查看任务',true)}
+        status('正在停止提取…');
+        const result=await MirraPBRFlow.cancelBatch(job);
+        if(!result.ok)status(result.error,true);
     }
 
     // PNG is already compressed. Store it verbatim in a ZIP with standard CRC-32.
@@ -476,14 +545,44 @@ window.MirraPBR = (() => {
         };
         return [['Material.gltf',new Blob([JSON.stringify(gltf,null,2)])],['Mesh.bin',new Blob([vert,idx])]];
     }
+    // Encode the three greyscale files and ORM from exactly the same bytes.
+    // Bypass GPU filtering, dithering and lighting for authored data channels.
+    function exportORM(index){
+        const {w,h}=renderer;
+        const output=document.createElement('canvas');
+        output.width=w;output.height=h;
+        const ctx=output.getContext('2d',{willReadFrequently:true});
+        const present=scalarKeys.map((_,i)=>hasScalar(maps,i));
+        if(!present.every(Boolean)){
+            renderer.draw(state,7,w,h);
+            ctx.drawImage(renderer.canvas,0,0);
+        }
+        const authored=maps.orm?.getContext('2d');
+        const offsets=[0,Math.round((state.rough-.5)*255),Math.round((state.metal-.5)*255)];
+        for(let y=0;y<h;y+=128){
+            const lines=Math.min(128,h-y);
+            const row=ctx.getImageData(0,y,w,lines),data=row.data;
+            const raw=authored?.getImageData(0,y,w,lines).data;
+            for(let j=0;j<data.length;j+=4){
+                for(let ch=0;ch<3;ch++)if(present[ch])data[j+ch]=raw[j+ch]+offsets[ch];
+                if(index!==7)data[j]=data[j+1]=data[j+2]=data[j+index-4];
+                data[j+3]=255;
+            }
+            ctx.putImageData(row,0,y);
+        }
+        return output;
+    }
     async function save(bundle){
         const entries=[],m=Math.max(renderer.w,renderer.h);
         const list=bundle?[1,2,3,4,5,6,7]:[channel];
         for(const i of list){
             status('正在导出 '+labels[i]+'…');
             const square=i===0&&state.model!==0;
-            renderer.draw(state,i,square?m:renderer.w,square?m:renderer.h);
-            const png=await new Promise(resolve=>renderer.canvas.toBlob(resolve,'image/png'));
+            const material=i>=4&&i<=7;
+            const canvas=material?exportORM(i):renderer.canvas;
+            if(!material)renderer.draw(state,i,square?m:renderer.w,square?m:renderer.h);
+            const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+            if(material)canvas.width=canvas.height=0;
             if(!png)throw Error('无法编码图片，请尝试较小底图');
             entries.push([files[i]+'.png',png]);
         }
@@ -562,12 +661,12 @@ window.MirraPBR = (() => {
             if(d.do==='cancel')return void cancel();
             if(d.do==='save'||d.do==='zip')return task('export',()=>save(d.do==='zip'));
             if(d.import)return choose(Number(d.import));
-            if(d.do==='extract-all')return requestMaps([2,3,7,1]);
+            if(d.do==='extract-all')return requestMaps(entireSet);
             if(d.ai)return requestMaps([Number(d.ai)]);
             if(d.remove)return replaceMap(Number(d.remove),null);
             if(d.channel||d.inspect)return inspect(Number(d.channel||d.inspect));
             if(d.do==='reset'){
-                state={...defaults(),model:state.model,metal:maps.orm ? .5 : 0};
+                state={...defaults(),model:state.model,metal:hasScalar(maps,2) ? .5 : 0};
             }else if(d.tint)state.color=d.tint;
             else if(d.model||d.lamp||d.drag){
                 for(const key of ['model','lamp','drag'])if(d[key])state[key]=Number(d[key]);

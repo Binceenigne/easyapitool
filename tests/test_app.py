@@ -1692,7 +1692,8 @@ class StaticAssetCacheTests(unittest.TestCase):
         self.assertIn('id="imageGenerationStopModal"', page)
         self.assertIn('role="alertdialog"', page)
         self.assertIn("activeRequests: new Map()", page)
-        self.assertIn("cancel_image_generation(set.pbr?.currentId || set.requestId || set.setId)", page)
+        self.assertIn("MirraPBRFlow.cancelBatch(set.pbr.batch)", page)
+        self.assertIn("cancel_image_generation(set.requestId || set.setId)", page)
         self.assertIn("requestStopImageGeneration(set.setId)", page)
         self.assertIn("stopButton.className = 'is-stop'", page)
         self.assertIn("set.justCompleted = set.justCompleted === true", page)
@@ -2637,7 +2638,31 @@ class ControllerTests(unittest.TestCase):
         self.assertIn("仅导入前 16 张", result["warning"])
         self.assertIn("1 张图片超过 50 MB，未导入", result["warning"])
 
-    def test_pbr_rounds_share_the_persisted_base_and_survive_history_reload(self):
+    def test_pbr_only_distinct_channels_of_one_reference_can_share_a_session(self):
+        controller = app.AppController.__new__(app.AppController)
+        reserve = controller._reserve_image_session_activity
+        release = controller._release_image_session_activity
+        session = "pbr-full-metal-" + "a" * 32
+        rough = "pm-rough-" + "b" * 32
+        metal = "pm-metal-" + "c" * 32
+        self.assertTrue(reserve(session, rough, "ref.png"))
+        self.assertFalse(reserve(session, "pm-rough-" + "d" * 32, "ref.png"))
+        self.assertFalse(reserve(session, metal, "other.png"))
+        self.assertFalse(reserve(session, "ordinary", "ref.png"))
+        self.assertTrue(reserve(session, metal, "ref.png"))
+        release(session, rough)
+        release(session, rough)
+        self.assertTrue(controller._image_session_is_active(session))
+        release(session, metal)
+        self.assertFalse(controller._image_session_is_active(session))
+        self.assertTrue(reserve("ordinary", rough, "ref.png"))
+        self.assertFalse(reserve("ordinary", metal, "ref.png"))
+        release("ordinary", rough)
+
+    def test_pbr_rounds_share_the_persisted_reference_and_survive_history_reload(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             controller = app.AppController.__new__(app.AppController)
@@ -2646,31 +2671,41 @@ class ControllerTests(unittest.TestCase):
                 get_key_record=lambda key: {"id": key, "base_url": "https://example.test/v1"},
                 get_secret=lambda key: "unused",
             )
-            root_id = "pbr-scene-" + "f" * 32
-            ids = [root_id] + ["pm-" + k + "-" + "a" * 32 for k in ("normal", "depth", "orm")]
+            root_id = "pbr-full-scene-" + "f" * 32
+            channels = ("base", "normal", "depth", "ao", "rough", "metal")
+            ids = [root_id] + ["pm-" + k + "-" + "a" * 32 for k in channels]
+            simultaneous = Barrier(len(channels), timeout=10)
             outputs = []
 
             def generate(*args, **kwargs):
-                path = root / f"test-{len(outputs)}.png"
-                Image.new("RGB", (32, 32), (len(outputs), 40, 60)).save(path)
+                self.assertEqual([p.read_bytes() for p in args[2].image_paths],
+                                 [Path(p).read_bytes() for p in outputs[:1]])
+                index = simultaneous.wait() + 1 if args[2].image_paths else 0
+                path = root / f"test-{index}.png"
+                Image.new("RGB", (32, 32), (index, 40, 60)).save(path)
                 return {"ok": True, "path": str(path), "uri": path.as_uri(), "format": "png",
                         "width": 32, "height": 32, "actualSize": "32x32"}
 
             controller.image_generator = SimpleNamespace(generate=Mock(side_effect=generate))
             with patch.object(controller_image_reasoning, "app_data_dir", return_value=root / "data"), \
                     patch.object(controller_image_files, "generated_pictures_dir", return_value=root / "Pictures"):
-                for index, request_id in enumerate(ids):
+                def submit(index):
+                    request_id = ids[index]
                     result = controller.generate_image("key", "PBR material", outputs[:1], {
                         "requestId": request_id, "sessionId": root_id, "originalPrompt": f"Map {index}",
                         "size": "1024x1024", "quality": "medium", "output_format": "png",
                         "background": "opaque", "imageCount": 1, "reasoningMode": "instant",
                     })
                     self.assertTrue(result["ok"], result.get("error"))
-                    outputs.append(result["items"][0]["path"])
+                    return result["items"][0]["path"]
+
+                outputs.append(submit(0))
+                with ThreadPoolExecutor(max_workers=len(channels)) as pool:
+                    outputs.extend(pool.map(submit, range(1, len(ids))))
                 history = controller.list_image_sets()["sets"]
                 self.assertCountEqual([item["setId"] for item in history], ids)
                 self.assertEqual({item["sessionId"] for item in history}, {root_id})
-                self.assertEqual(len(set(outputs)), 4)
+                self.assertEqual(len(set(outputs)), 7)
                 for path in outputs:
                     self.assertTrue(controller.load_generated_image(path)["ok"])
                 for request_id in reversed(ids):

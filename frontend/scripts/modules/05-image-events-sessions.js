@@ -658,7 +658,8 @@
             set.stopRequested = true;
             renderImageGenerationSets();
             try {
-                const result = await window.pywebview.api.cancel_image_generation(set.pbr?.currentId || set.requestId || set.setId);
+                const result = set.pbr ? await MirraPBRFlow.cancelBatch(set.pbr.batch)
+                    : await window.pywebview.api.cancel_image_generation(set.requestId || set.setId);
                 if (!result.ok) throw new Error(result.error || '无法停止图片任务');
                 await closeImageGenerationStopModal();
             } catch (error) {
