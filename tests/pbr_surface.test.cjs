@@ -11,6 +11,41 @@ for (const file of ['pbr-renderer.js','pbr-workflow.js']) {
 }
 const flow = ctx.window.MirraPBRFlow;
 
+test('Geometric depth excludes shading; ORM requires distinct data channels', () => {
+    const prompt=flow.mapPrompt('depth');
+    assert.match(prompt,/几何深度缓冲区/);
+    assert.match(prompt,/禁止白模渲染、环境遮蔽/);
+    assert.match(prompt,/R=G=B/);
+    assert.match(flow.mapPrompt('orm'),/品红色 RGB\(255,0,255\)/);
+    const image=new Uint8ClampedArray(4000);
+    for(let i=0;i<1000;i++)image.set([i%250,i%250+1,i%250+2,255],4*i);
+    image.set([255,0,0,0],0);
+    assert.equal(flow.isGrayORM(image),true);
+    for(let i=10;i<100;i++)image.set([255,128,0,255],4*i);
+    assert.equal(flow.isGrayORM(image),false);
+});
+
+test('Photographic relief retains broad depth, limits slopes symmetrically and skips the scene mode', () => {
+    const Renderer=ctx.window.MirraMaterialRenderer;
+    for(const preset of ['auto','photo','relief'])assert.equal(Renderer.smoothByDefault(preset),true);
+    for(const preset of ['scene','paint','stone'])assert.equal(Renderer.smoothByDefault(preset),false);
+    const w=192,h=112,cover=new Float32Array(w*h).fill(1);
+    const data=new Float32Array(w*h).fill(.08);
+    for(let y=0;y<h;y++)data.fill(.88,y*w+w/2,(y+1)*w);
+    data[w*40+150]=.02; // Isolated dark sample inside a flat raised surface.
+    ctx.pbrReliefHeights(data,cover,w,h,true);
+    const mirrored=data.slice().reverse();
+    for(const z of [data,mirrored])ctx.pbrBoundRelief(z,cover,w,h);
+    mirrored.reverse();
+    for(let i=0;i<w*h;i++){
+        assert.ok(Math.abs(data[i]-mirrored[i])<1e-5);
+        if(i%w)assert.ok(Math.abs(data[i]-data[i-1])<=1.601/w);
+        if(i>=w)assert.ok(Math.abs(data[i]-data[i-w])<=1.601/w);
+    }
+    assert.ok(data[w-1]-data[0]>.16);
+    assert.ok(data[w-1]-data[w*40+150]<.02);
+});
+
 test('Cutouts preserve isolated glints and honour authored alpha', () => {
     const w = 64, count = w*w;
     const src = new Uint8ClampedArray(count*4).fill(255);

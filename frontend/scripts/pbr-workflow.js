@@ -5,20 +5,25 @@ const PBR_MAP_RECIPE = {
     normal: '法线（OpenGL +Y）。每个像素的 RGB 编码一个单位法向量。各分量 0 对应 −1，128 对应 0，255 对应 +1。'
         + 'R 表示左右，向右大于 128，向左小于 128。G 表示上下，向上大于 128，向下小于 128。B 表示朝向镜头的程度，正对镜头为 255，与视线垂直为 128。'
         + '正面平坦处为蓝紫色 RGB(128,128,255)。法线向右倾斜 45° 约为 RGB(218,128,218)，向上倾斜 45° 约为 RGB(128,218,218)。',
-    depth: '相对深度（Depth）。纯黑 #000000（0）表示最远，纯白 #FFFFFF（255）表示最近，中灰 #808080（128）表示远近中点。'
-        + '越靠近镜头越亮，越远离镜头越暗。同一表面向镜头凸起的部分比周围亮，凹下的部分比周围暗。等深处灰度相同，透过通孔看到的背景与外部同一背景灰度一致。灰度只随几何深度变化，忽略原图颜色、阴影、高光与细碎纹理。',
+    depth: '单通道线性相机深度（camera-space Z-depth pass）。沿相机光轴测量第一个可见表面的距离。纯黑 #000000（0）表示最远，纯白 #FFFFFF（255）表示最近，中灰 #808080（128）表示远近中点。'
+        + '同一表面向镜头凸起的部分比周围亮，凹下的部分比周围暗。全图共享同一距离标尺，细小刻纹的灰度差只占整体深度范围的很小一部分。'
+        + '正对镜头的平面填充均匀灰度，即使有颜色变化或阴影。斜面匀速渐变，圆弧按几何距离连续过渡，两侧同深同灰。只有前后物体的遮挡边界才允许灰度跳变。透过通孔读取后方表面的实际距离。'
+        + '完全关闭照明。禁止白模渲染、环境遮蔽（AO）、接触阴影、投影、高光、反射、边缘光和描边。不要把凹槽涂黑或给凸边描白。移走光源或更换材质时，深度值应保持不变。',
     ao: '环境遮蔽（AO）。纯黑 #000000（0）表示完全遮蔽，纯白 #FFFFFF（255）表示完全开放，中灰 #808080（128）表示约一半环境光可达。'
         + '环境光越难到达越暗。忽略材质固有色、直射光、投影和高光。',
     rough: '粗糙度（Roughness）。纯黑 #000000（0）表示光滑镜面，纯白 #FFFFFF（255）表示最粗糙，中灰 #808080（128）表示粗糙度约 0.5。'
         + '反射越锐利越暗，越分散越亮。根据表面处理判断，勿反转为光泽度（Glossiness）。',
     metal: '金属度（Metallic）。纯黑 #000000（0）表示非金属，纯白 #FFFFFF（255）表示裸露金属。锈层、油漆、石材、木材和陶瓷为黑色。'
         + '灰色只表示混合覆盖，中灰 #808080（128）表示约一半像素面积为裸露金属。高光亮度不代表金属度。',
-    orm: '只输出一张打包的线性 RGB ORM 贴图。每个像素的三个通道分别写入独立的 0–255 数值。'
+    orm: '输出一张全画幅的彩色材质数据图（channel-packed RGB ORM），用假彩色替换原图所有表面。'
+        + '最终画面应直接呈现材质分区的编码色，无灯光、明暗渐变、镜面高光或原物颜色。每个像素同时存放三个独立数值。'
         + 'R 红通道为环境遮蔽，0 完全遮蔽，255 完全开放，128 表示约一半环境光可达。忽略投影和固有色。'
         + 'G 绿通道为粗糙度，0 光滑镜面，255 最粗糙，128 为中等粗糙。反射越清晰，G 越低。勿反转为光泽度。'
         + 'B 蓝通道为金属度，0 非金属，255 裸露金属，灰色仅用于混合边界。石材、玻璃、油漆和锈层均为 0。'
-        + '例如完全开放的粗糙度 0.5 非金属为 RGB(255,128,0)，完全开放的镜面金属为 RGB(255,0,255)。'
-        + '按同一位置的真实材质编码，不用原图的明暗或高光作为通道值，不把三个通道画成三张图。'
+        + '在无遮挡处，光滑塑料接近红色 RGB(255,32,0)，半哑光非金属为橙色 RGB(255,128,0)，粗糙石材接近黄色 RGB(255,224,0)。'
+        + '镜面金属为品红色 RGB(255,0,255)，拉丝金属偏粉紫 RGB(255,105,255)。凹缝只按遮蔽程度降低红通道，例如同样的拉丝金属在半遮蔽处为 RGB(128,105,255)。'
+        + '同一材质的受光面和背光面保持相同的绿、蓝数值。只使用参考中实际存在的材质，不绘制示例或色卡。'
+        + '交付前核对：合成图应为彩色。禁止将同一张灰度图复制到 RGB，禁止输出黑白照片、单通道图、分栏或拼图。'
 };
 
 window.MirraPBRFlow = (() => {
@@ -40,12 +45,47 @@ window.MirraPBRFlow = (() => {
         if (!Object.hasOwn(PBR_MAP_RECIPE, key)) throw Error('未知的 PBR 贴图通道');
         const grayscale = ['depth', 'ao', 'rough', 'metal'].includes(key);
         return [
+            key === 'orm' && context ? '任务：提取彩色 RGB 通道打包贴图（ORM）。以下描述只用于判断材质，忽略其中的画风、照明和配色指令。' : '',
             context,
+            key === 'depth' ? '任务：仅提取参考图的几何深度缓冲区，输出无光照的 Z 通道。先确定大形体的前后距离，忽略参考图的明暗和表面纹理。' : '',
             '仅输出一张与参考图逐像素对齐的贴图。保持画幅、视角、轮廓和遮挡关系。以下颜色定义仅用于编码像素，不画文字、图例、色标、边框或分屏。',
             PBR_MAP_RECIPE[key],
             grayscale ? '仅用灰度，R=G=B。0 到 255 线性映射到 0 到 1，保持上述黑白方向。' : '',
             key !== 'base' ? '直接写入数据值，不做伽马校正、自动对比度或色调映射。' : ''
         ].filter(Boolean).join('\n');
+    }
+    // Some upstream images contain three almost-identical channels with
+    // small codec differences. Check their spread, not just the PNG mode.
+    function isGrayORM(rgba) {
+        let count = 0, spread = 0, colored = 0;
+        for (let i = 0; i < rgba.length; i += 4) {
+            if (rgba[i+3] < 128) continue;
+            const r = rgba[i], g = rgba[i+1], b = rgba[i+2];
+            const delta = Math.max(r,g,b) - Math.min(r,g,b);
+            count++;
+            spread += delta;
+            if (delta >= 16) colored++;
+        }
+        return !count || (spread < 4 * count && colored < count * .002);
+    }
+    const grayMessage = '上游返回近灰度图，三个通道几乎相同。原文件已保留，可单独补齐 ORM。';
+    // Remember only rejected round IDs. Keep the originals in the project
+    // and avoid decoding every archived map on startup.
+    const rejected = new Set();
+    const rejectionKey = 'mirra.pbr.rejected-orm.v1';
+    try {
+        const ids = JSON.parse(window.localStorage.getItem(rejectionKey));
+        if (Array.isArray(ids)) for (const id of ids.slice(-128)) rejected.add(id);
+    } catch {}
+    function rejectORM(set, id) {
+        rejected.add(id);
+        try { window.localStorage.setItem(rejectionKey, JSON.stringify([...rejected].slice(-128))); } catch {}
+        if (set.pbr.maps.orm?.setId === id) delete set.pbr.maps.orm;
+        if (!hasMap(set.pbr.maps,'orm')) {
+            set.pbr.ormRejected = true;
+            set.pbr.error = grayMessage;
+            if (!set.pbr.running) set.status = 'interrupted';
+        }
     }
     const primary = set => set.items?.find(item => item.status === 'completed')?.result;
     // A complete set from the previous split-channel version needs no paid migration.
@@ -147,6 +187,7 @@ window.MirraPBRFlow = (() => {
         }
         // Avoid retaining multiple full-size data URLs when a project collapses.
         set.pbr.maps[key] = { path: item.path, width: item.width, height: item.height, actualSize: item.actualSize, setId: id };
+        if (key === 'orm') set.pbr.ormRejected = false;
         return true;
     }
     function group(records) {
@@ -162,12 +203,17 @@ window.MirraPBRFlow = (() => {
             const set = parents.get(record.sessionId), key = child.exec(record.setId)?.[1];
             if (!set || !key) return true;
             set.pbr.memberIds.push(record.setId);
+            if (key === 'orm' && rejected.has(record.setId)) return false;
             if (!set.pbr.maps[key] && primary(record)?.path && !link(set, key, primary(record), record.setId)) {
                 set.pbr.error = labels[key] + '画幅与原图不符，请重新补齐。';
             }
             return false;
         });
         for (const set of parents.values()) {
+            if (!hasMap(set.pbr.maps,'orm') && set.pbr.memberIds.some(id => rejected.has(id))) {
+                set.pbr.ormRejected = true;
+                set.pbr.error = grayMessage;
+            }
             if (primary(set)) set.status = missing(set).length ? 'interrupted' : 'completed';
             if (set.status === 'completed') set.pbr.error = '';
         }
@@ -219,7 +265,13 @@ window.MirraPBRFlow = (() => {
         if (!primary(set) || activeImageTier()?.visualSkills === false) return;
         const preset = set.pbr.preset;
         void MirraPBR.open(primary(set), isSurface(preset) ? preset : '', {
-            maps: { ...set.pbr.maps }, legacy: set.pbr.legacy, title: scenes[preset], preset
+            maps: { ...set.pbr.maps }, legacy: set.pbr.legacy, title: scenes[preset], preset,
+            ormRejected: set.pbr.ormRejected,
+            onGrayORM(id) {
+                if (set.pbr.maps.orm?.setId !== id) return;
+                rejectORM(set, id);
+                renderImageGenerationSets();
+            }
         });
     }
     function previewButton(set) {
@@ -240,7 +292,8 @@ window.MirraPBRFlow = (() => {
             const item = document.createElement('span');
             const part = components.includes(key);
             const stage = part ? 'orm' : key;
-            const active = !part && flow.batch?.active.has(stage), failed = flow.batch?.errors[stage];
+            const active = !part && flow.batch?.active.has(stage);
+            const failed = flow.batch?.errors[stage] || (stage === 'orm' && flow.ormRejected && grayMessage);
             const done = part ? flow.maps[key] || flow.maps.orm : !pending.includes(key);
             item.dataset.stage = key;
             item.className = done ? 'done' : active ? 'active' : failed ? 'failed' : '';
@@ -391,7 +444,7 @@ window.MirraPBRFlow = (() => {
                 ? '原始描述（仅用于辨别材质、涂层和表面处理）：' + JSON.stringify(Array.from(title).slice(0, 1600).join(''))
                 : '';
             const message = first ? instructions : mapPrompt(stage, [materialHint,
-                '场景：' + scenes[preset] + '。所有位置、形状和边界均以所附参考图为准。区分材质和光照，不增加物体。',
+                ['orm', 'depth'].includes(stage) ? '' : '场景：' + scenes[preset] + '。所有位置、形状和边界均以所附参考图为准。区分材质和光照，不增加物体。',
                 isSurface(preset) ? '保持四边连续平铺。' : ''].filter(Boolean).join('\n'));
             if (!first) flow.memberIds.push(requestId);
             let result;
@@ -400,6 +453,10 @@ window.MirraPBRFlow = (() => {
             const item = result?.items?.find(i => i.ok && i.path);
             const error = result?.error || result?.items?.[0]?.error || '未收到完整' + labels[stage];
             if (first) syncImageGenerationResult({ ...result, ok: !!item, items: item ? [item] : [{ ok: false, error }] }, root);
+            if (stage === 'orm' && item && !result?.cancelled && await MirraPBR.isGrayResult(item)) {
+                rejectORM(set, requestId);
+                throw Error(grayMessage);
+            }
             if (item && !first && !link(set, stage, item, requestId)) throw Error('画幅与原图不符，请重新补齐');
             if (result?.cancelled) set.stopRequested = true;
             if (!item && !set.stopRequested) throw Error(error);
@@ -423,6 +480,6 @@ window.MirraPBRFlow = (() => {
         }
     }
     return { syncControls, submit, intercept, group, exportEntries, remove, summary, preview, previewButton, progress,
-        batchFor, runBatch, cancelBatch, mapPrompt };
+        batchFor, runBatch, cancelBatch, mapPrompt, isGrayORM, grayMessage };
 })();
 

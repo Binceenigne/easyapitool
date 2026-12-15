@@ -63,12 +63,16 @@ function pbrSurfaceMask(w,h,source,base,depth,normals,detect) {
 }
 
 // Smooth only the displacement field. Albedo, normal and ORM data stay intact.
-function pbrReliefHeights(target,cover,w,h) {
+const pbrReliefRange=stillLife=>stillLife ? .21 : .15;
+function pbrReliefHeights(target,cover,w,h,stillLife=false) {
     const tmp=new Float32Array(target.length);
     // Capture denoised relief before compressing the mesh. Its local height
     // differences must survive for light rays to hit the raised edges.
     let occluders;
-    for(let n=0;n<4;n++){
+    // Still-life Z passes often contain thin painted highlights or AO rings.
+    // Use only their broad shapes as anchors; local slopes come from normals.
+    const passes=stillLife?Math.max(8,Math.round(Math.max(w,h)/16)):4;
+    for(let n=0;n<passes;n++){
         for(let y=0;y<h;y++)for(let x=0;x<w;x++){
             const i=y*w+x;
             if(cover[i]<.5)continue;
@@ -80,14 +84,45 @@ function pbrReliefHeights(target,cover,w,h) {
             tmp[i]=sum/weight;
         }
         target.set(tmp);
-        if(n===1)occluders=target.slice();
+        if(n===(stillLife?5:1))occluders=target.slice();
     }
-    for(let i=0;i<target.length;i++)target[i]=cover[i]<.5?0:.46+(target[i]-.5)*.15;
+    const range=pbrReliefRange(stillLife);
+    for(let i=0;i<target.length;i++)target[i]=cover[i]<.5?0:.46+(target[i]-.5)*range;
     return occluders;
+}
+
+// Bound slopes from both sides of a step. Clamping in scan order alone
+// lets the background consume one side of a raised silhouette.
+function pbrBoundRelief(z,cover,w,h) {
+    const lo=z.slice(),hi=z.slice(),span=1.6/Math.max(w,h);
+    // Solve the Eikonal equation in all four sweep directions. Using the
+    // two slopes together avoids diamond-shaped ridges on curved contours.
+    function limit(a,b) {
+        const d=a-b;
+        return Math.abs(d)>=span ? Math.min(a,b)+span :
+            .5*(a+b+Math.sqrt(2*span*span-d*d));
+    }
+    for(const dy of [1,-1])for(const dx of [1,-1]){
+        for(let y=dy>0?0:h-1;y>=0&&y<h;y+=dy){
+            for(let x=dx>0?0:w-1;x>=0&&x<w;x+=dx){
+                const i=y*w+x;
+                if(cover[i]<.5)continue;
+                const left=i-dx,up=i-dy*w;
+                const a=x-dx>=0&&x-dx<w&&cover[left]>=.5;
+                const b=up>=0&&up<z.length&&cover[up]>=.5;
+                lo[i]=Math.min(lo[i],limit(a?lo[left]:3,b?lo[up]:3));
+                hi[i]=Math.max(hi[i],-limit(a?-hi[left]:3,b?-hi[up]:3));
+            }
+        }
+    }
+    for(let i=0;i<z.length;i++)z[i]=(lo[i]+hi[i])*.5;
 }
 
 // All UVs have +Y up. Only the base color uses sRGB. Other textures are data.
 window.MirraMaterialRenderer = class {
+    static smoothByDefault(preset) {
+        return ['photo','auto','relief'].includes(preset);
+    }
     constructor(canvas) {
         this.canvas = canvas;
         const gl = this.gl = canvas.getContext('webgl2', {alpha:true, premultipliedAlpha:false, preserveDrawingBuffer:true});
@@ -302,6 +337,7 @@ window.MirraMaterialRenderer = class {
             }
             vec4 src=texture(original,p);
             if(channel==8){frag=src;return;}
+            if(channel==9){frag=vec4(vec3(textureLod(elevationMap,p,0.).a),1.);return;}
             vec3 albedo=hasBase?texture(base,p).rgb:src.rgb;
             vec3 local=normalAt(p);
             float h=relief(p,0.);
@@ -421,6 +457,7 @@ window.MirraMaterialRenderer = class {
         const {gl,maps}=this;
         const scale=Math.min(1,(window.Capacitor?.isNativePlatform?.()?240:384)/Math.max(this.w,this.h));
         const w=Math.max(3,Math.round(this.w*scale)),h=Math.max(3,Math.round(this.h*scale)),length=w*h;
+        this.gridW=w;this.gridH=h;
         const sample=source=>{
             const c=document.createElement('canvas');
             c.width=w;c.height=h;
@@ -450,7 +487,8 @@ window.MirraMaterialRenderer = class {
                 gy[i]=slope((normals[j+1]-128)/z)*(flipY?-1:1);
             }
         }
-        const occluders=shallow?pbrReliefHeights(target,cover,w,h):null;
+        const stillLife=shallow&&maps.preset!=='relief';
+        const occluders=shallow?pbrReliefHeights(target,cover,w,h,stillLife):null;
         if(!shallow&&!maps.depth){
             const tmp=field();
             for(let n=0;n<10;n++){
@@ -528,8 +566,9 @@ window.MirraMaterialRenderer = class {
             if(y<h-1&&cover[i+w]>=.5)down[i]=weight(target[i],target[i+w]);
         }
         let z=target.slice(),next=field();
-        const anchor=maps.depth ? .36 : .095;
-        for(let n=0;n<(normals?18:4);n++){
+        const reconstruct=stillLife&&normals;
+        const anchor=reconstruct ? .045 : maps.depth ? .36 : .095;
+        for(let n=0;n<(reconstruct?32:normals?18:4);n++){
             for(let i=0;i<length;i++){
                 let v=target[i]*anchor,k=anchor;
                 const add=(j,weight,gradient)=>{v+=(z[j]+gradient)*weight;k+=weight};
@@ -541,40 +580,26 @@ window.MirraMaterialRenderer = class {
             }
             [next,z]=[z,next];
         }
-        // Keep adjacent surface slopes bounded even at maximum depth. Two
-        // opposing sweeps constrain both creases and isolated depth outliers.
-        if(shallow){
-            const span=1.6/Math.max(w,h);
-            for(const dir of [1,-1]){
-                for(let i=dir>0?0:length-1;i>=0&&i<length;i+=dir){
-                    if(cover[i]<.5)continue;
-                    const x=i%w;
-                    let lo=0,hi=1;
-                    if((dir>0?x>0:x<w-1)&&cover[i-dir]>=.5){
-                        lo=z[i-dir]-span;hi=z[i-dir]+span;
-                    }
-                    const up=i-dir*w;
-                    if(up>=0&&up<length&&cover[up]>=.5){
-                        lo=Math.max(lo,z[up]-span);hi=Math.min(hi,z[up]+span);
-                    }
-                    z[i]=lo>hi?(lo+hi)*.5:Math.min(hi,Math.max(lo,z[i]));
-                }
-            }
-        }
+        // The slope cap changes the viewing mesh, not the caster's microrelief.
+        const integrated=shallow&&normals?z.slice():z;
+        if(shallow)pbrBoundRelief(z,cover,w,h);
+        // A fixed linear visualization of the actual mesh, separate from
+        // the input Z texture and the higher-frequency shadow casters.
+        const range=pbrReliefRange(stillLife);
         const elevation=new Uint8Array(length*4);
         for(let i=0;i<length;i++){
             const j=4*i,dst=4*((h-1-Math.floor(i/w))*w+i%w);
             const raw=maps.depth?input[j]/255:.26+.38*(.25*input[j]+.58*input[j+1]+.17*input[j+2])/255;
             const isFar=this.farZ>=0&&raw<this.farZ+.062;
             const height=occluders?.[i]??z[i];
-            const detail=normals?(z[i]-target[i])*3.5:(raw-(occluders?.[i]??target[i]))*1.5;
+            const detail=normals?(integrated[i]-target[i])*3.5:(raw-(occluders?.[i]??target[i]))*1.5;
             // Premultiply height by coverage so the mip levels average only
             // the solid material around a hole, regardless of background colour.
             const weight=shallow?cover[i]:1;
             elevation[dst]=Math.round(255*weight*(isFar?this.farZ:height));
             elevation[dst+1]=isFar?128:Math.round(255*weight*Math.max(0,Math.min(1,.5+detail)));
             elevation[dst+2]=Math.round(255*cover[i]);
-            elevation[dst+3]=255;
+            elevation[dst+3]=shallow?Math.round(255*cover[i]*Math.max(0,Math.min(1,.5+(z[i]-.46)/range))):255;
         }
         gl.activeTexture(gl.TEXTURE6);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
@@ -701,9 +726,10 @@ window.MirraMaterialRenderer = class {
         gl.uniform2fv(u.orbit,s.orbit);
         gl.uniform3fv(u.color,s.color.slice(1).match(/../g).map(x=>parseInt(x,16)/255));
         const useMesh=channel===0&&s.model===0;
-        const shallow=useMesh&&(s.shallow??(this.maps.preset==='relief'));
-        const detectHoles=useMesh&&(s.cutouts??shallow);
-        if(channel===0&&(this.rebuild||this.lastY!==s.flipY||this.lastCut!==detectHoles||this.lastShallow!==shallow)){
+        const surface=useMesh||channel===9;
+        const shallow=surface&&(s.shallow??MirraMaterialRenderer.smoothByDefault(this.maps.preset));
+        const detectHoles=surface&&(s.cutouts??(this.maps.preset==='relief'));
+        if((channel===0||channel===9)&&(this.rebuild||this.lastY!==s.flipY||this.lastCut!==detectHoles||this.lastShallow!==shallow)){
             this.buildRelief(s.flipY,detectHoles,shallow);
         }
         gl.uniform1i(u.shallow,shallow);
