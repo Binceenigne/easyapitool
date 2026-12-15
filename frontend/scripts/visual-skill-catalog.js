@@ -5800,7 +5800,7 @@ const IMAGE_VISUAL_SKILLS = [
     "id": "pbr-material",
     "name": "PBR 材质",
     "title": "PBR 材质",
-    "summary": "先生成参考图，再提取底色、法线、深度、环境遮蔽、粗糙度和金属度。支持并发，ORM 自动合成，共 7 个生图任务。",
+    "summary": "先生成参考图，再提取底色、法线、深度和一张 ORM。支持并发，共 5 个生图任务。",
     "prompt": "先创作一张完整的场景或材质参考图。用自然的光照表现材质的色泽、纹理、粗糙度与空间层次，保留亮暗部细节。",
     "cover": "effects/pbr-light.webp",
     "tags": [

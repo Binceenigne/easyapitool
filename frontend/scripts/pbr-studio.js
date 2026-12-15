@@ -4,7 +4,7 @@ window.MirraPBR = (() => {
     const files=['Preview','BaseColor','NormalGL','Depth','AO','Roughness','Metallic','ORM','Source'];
     const slots=['','base','normal','depth','ao','rough','metal','orm','original'];
     const scalarKeys=slots.slice(4,7);
-    const entireSet=[1,2,3,4,5,6];
+    const entireSet=[1,2,3,7];
     const descriptions=[
         '拖动光源，查看实时光照。','材质固有色，尽量不带高光和阴影。','OpenGL 切线法线，绿色朝上。若凹凸相反，尝试翻转绿通道。',
         '白近黑远，影响平面视差。没有法线时也用于推算表面起伏。','环境遮蔽，凹槽与接触处较暗。对应 ORM 的红通道。',
@@ -30,7 +30,8 @@ window.MirraPBR = (() => {
         <input aria-label="${name}" type="range" min="${min}" max="${max}" step="${step}" data-value="${key}"><output></output></label>`;
     const defaults=()=>({model:0,lamp:0,drag:0,light:[-.54,.54],orbit:[0,0],color:'#ffe0bb',
         power:3.6,elevation:.82,ambient:.32,rough:.5,metal:0,bump:1,tiles:2,flipY:false,depthScale:.52,
-        shadows:true,shadowStrength:.86,softness:.48});
+        shadows:true,shadowStrength:.86,softness:.48,
+        shallow:maps?.preset==='relief',cutouts:maps?.preset==='relief'});
     const mobile=()=>!!window.Capacitor?.isNativePlatform?.();
     const api=()=>window.pywebview?.api;
     const inApp=()=>typeof activeImageTier==='function';
@@ -45,7 +46,7 @@ window.MirraPBR = (() => {
         return `<div class="pb-map" data-map="${i}">
             <button data-inspect="${i}" title="${descriptions[i]}">${labels[i]}<small></small></button>
             <button data-import="${i}" title="导入${labels[i]}贴图">导入</button>
-            ${i===7?'':`<button data-ai="${i}" title="用当前模型生成一张${labels[i]}，会消耗额度" ${inApp()?'':'hidden'}>${icon('star')}提取</button>`}
+            ${entireSet.includes(i)?`<button data-ai="${i}" title="用当前模型生成一张${labels[i]}，会消耗额度" ${inApp()?'':'hidden'}>${icon('star')}提取</button>`:''}
             <button data-remove="${i}" title="还原${labels[i]}" aria-label="还原${labels[i]}">${icon('restore')}</button></div>`;
     }
     function markup(){
@@ -72,13 +73,17 @@ window.MirraPBR = (() => {
           <div class="pb-shadow-controls">${slider('shadowStrength','阴影强度',0,1)}${slider('softness','柔和度',0,1)}</div></div>
           <div class="pb-block"><div class="pb-title">${icon('cube')}表面<span class="pb-kind"></span></div>
           ${slider('rough','粗糙度',0,1)}${slider('metal','金属度',0,1)}${slider('bump','凹凸',0,3)}${slider('depthScale','立体深度',0,1)}${slider('tiles','平铺',1,8,1)}
-          <label class="pb-flip"><input type="checkbox" data-toggle="flipY">翻转法线绿通道</label></div>
+          <div class="pb-geometry">
+            <label class="pb-flip" title="限制表面高度的突变，保留法线细节。适合硬币、雕刻和材质样品。"><input type="checkbox" data-toggle="shallow">浮雕平滑</label>
+            <label class="pb-flip" title="从纯色背景和材质贴图估算轮廓与通孔，仅改变立体预览和保存效果。误切时可关闭。"><input type="checkbox" data-toggle="cutouts">镂空纯色背景</label>
+          </div>
+          <label class="pb-flip pb-normal-flip"><input type="checkbox" data-toggle="flipY">翻转法线绿通道</label></div>
           <div class="pb-block pb-channels">
             <div class="pb-title">${icon('layers')}贴图管理<button data-do="extract-all" ${inApp()?'':'hidden'}>${icon('star')}整套提取</button></div>
             <div class="pb-map-list">${[1,2,3].map(mapRow).join('')}
               <details class="pb-orm-group" open><summary>ORM 材质通道</summary>
-                ${[4,5,6,7].map(mapRow).join('')}
-                <div class="pb-note">R 环境遮蔽 · G 粗糙度 · B 金属度。三张灰度图在本地合成一张 ORM。</div>
+                ${[7,4,5,6].map(mapRow).join('')}
+                <div class="pb-note">一次提取一张 ORM。R 环境遮蔽 · G 粗糙度 · B 金属度。可单独查看、导入和导出各通道。</div>
               </details></div>
             <div class="pb-note">${inApp()?'AI 提取按生图计费。':''}材质数值为估算值，请核对贴图边缘。导出含七张贴图和 glTF 材质样例。</div>
             <label class="pb-switch pb-clean" title="从周围的材质颜色估计反光处的底色，不改动原图。">抑制原图高光<input type="checkbox" role="switch"></label>
@@ -100,8 +105,9 @@ window.MirraPBR = (() => {
             if(k==='tiles')el.parentElement.hidden=state.model===0;
             if(k==='depthScale')el.parentElement.hidden=state.model!==0;
         }
-        $('.pb-flip').hidden=!maps.normal;
-        $('.pb-flip input').checked=state.flipY;
+        $('.pb-geometry').hidden=state.model!==0;
+        $('.pb-normal-flip').hidden=!maps.normal;
+        for(const key of ['flipY','shallow','cutouts'])$('[data-toggle="'+key+'"]').checked=state[key];
         $('[data-toggle=shadows]').checked=state.shadows;
         $('.pb-shadow-controls').hidden=!state.shadows;
         $('.pb-clean').hidden=!maps.original;
@@ -318,14 +324,16 @@ window.MirraPBR = (() => {
     }
     async function load(src,name,preset='',demo=false,bundle=null){
         status('正在载入底图与贴图…');
-        const next={original:await decode(await src)};
+        const next={original:await decode(await src),preset:bundle?.preset||preset};
         if(demo)await Promise.all(['normal','depth','orm','base'].map(async k=>{
             next[k]=await decode(await example((preset==='stone'?'stone-':'')+k));
         }));
         if(bundle){
             // Decode into a private set before replacing the viewer's live maps.
             const target={w:next.original.width,h:next.original.height};
+            // A packed repair takes precedence over any older incomplete scalar set.
             for(const [key,item] of Object.entries(bundle.maps)){
+                if(bundle.maps.orm&&scalarKeys.includes(key))continue;
                 const image=await decode(await resultUri(item),target);
                 if(scalarKeys.includes(key))writeScalar(next,scalarKeys.indexOf(key),image);
                 else next[key]=image;
@@ -337,7 +345,7 @@ window.MirraPBR = (() => {
             // The lit reference belongs to Original. Keep the extracted albedo intact.
             maps.rawBase=maps.base||(bundle.legacy?maps.original:null);
             maps.baseLabel='AI 底色';
-            for(const k of Object.keys(bundle.maps))sources[k]='AI 生成';
+            for(const k of Object.keys(bundle.maps))if(!bundle.maps.orm||!scalarKeys.includes(k))sources[k]='AI 生成';
             if(maps.mask)sources.orm='本地合成';
         }
         if(!maps.base)useEstimate();
@@ -422,7 +430,7 @@ window.MirraPBR = (() => {
                 if(batch.controller.signal.aborted)return status('已停止提取，已完成的贴图已保留。');
                 const errors=Object.entries(batch.errors).map(([i,error])=>labels[i]+' · '+error);
                 if(errors.length)throw Error(errors.join(' / '));
-                if(indices.length>1)status('六张贴图已应用，ORM 已在本地合成。');
+                if(indices.length>1)status('四张贴图已应用，可展开 ORM 查看三个通道。');
             }finally{job=null}
         });
     }
