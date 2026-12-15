@@ -1,15 +1,16 @@
 // Shared by the desktop, Android and offline preview. No requests on open or on drag.
 window.MirraPBR = (() => {
-    const labels=['打光','底色','法线','深度','遮蔽','粗糙度','金属度','ORM','原图'];
-    const files=['Preview','BaseColor','NormalGL','Depth','AO','Roughness','Metallic','ORM','Source'];
+    const labels=['打光','底色','法线','深度','遮蔽','粗糙度','金属度','ORM','原图','浮雕高度'];
+    const files=['Preview','BaseColor','NormalGL','Depth','AO','Roughness','Metallic','ORM','Source','ReliefHeight'];
     const slots=['','base','normal','depth','ao','rough','metal','orm','original'];
     const scalarKeys=slots.slice(4,7);
     const entireSet=[1,2,3,7];
     const descriptions=[
         '拖动光源，查看实时光照。','材质固有色，尽量不带高光和阴影。','OpenGL 切线法线，绿色朝上。若凹凸相反，尝试翻转绿通道。',
-        '白近黑远，影响平面视差。没有法线时也用于推算表面起伏。','环境遮蔽，凹槽与接触处较暗。对应 ORM 的红通道。',
+        '原始深度，白近黑远。开启「浮雕平滑」后可对比打光时实际使用的网格高度。','环境遮蔽，凹槽与接触处较暗。对应 ORM 的红通道。',
         '越亮越粗糙，反光越分散。对应 ORM 的绿通道。','白色表示金属，黑色表示非金属。对应 ORM 的蓝通道。',
-        'R 环境遮蔽 · G 粗糙度 · B 金属度。作为非颜色数据使用。','载入时的底图，未经打光。'
+        'R 环境遮蔽 · G 粗糙度 · B 金属度。作为非颜色数据使用。','载入时的底图，未经打光。',
+        '打光时使用的浮雕网格，越亮越高。可单独保存高度图，原始深度保持不变。'
     ];
     const icons={
         cube:'M12 2 2.8 7v10l9.2 5 9.2-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
@@ -31,7 +32,7 @@ window.MirraPBR = (() => {
     const defaults=()=>({model:0,lamp:0,drag:0,light:[-.54,.54],orbit:[0,0],color:'#ffe0bb',
         power:3.6,elevation:.82,ambient:.32,rough:.5,metal:0,bump:1,tiles:2,flipY:false,depthScale:.52,
         shadows:true,shadowStrength:.86,softness:.48,
-        shallow:maps?.preset==='relief',cutouts:maps?.preset==='relief'});
+        shallow:MirraMaterialRenderer.smoothByDefault(maps?.preset),cutouts:maps?.preset==='relief'});
     const mobile=()=>!!window.Capacitor?.isNativePlatform?.();
     const api=()=>window.pywebview?.api;
     const inApp=()=>typeof activeImageTier==='function';
@@ -61,7 +62,7 @@ window.MirraPBR = (() => {
               <button class="pb-handle" aria-label="拖动光源，也可以使用方向键" title="拖动光源或按方向键微调">${icon('sun')}</button>
             </div>
           </div>
-          <div class="pb-info"><span class="pb-source"></span><span class="pb-size"></span></div>
+          <div class="pb-info"><span class="pb-source"></span><button data-do="compare-depth" hidden>查看浮雕高度</button><span class="pb-size"></span></div>
           <div class="pb-strip">${[0,8,1,2,3,4,5,6,7].map(i=>`<button data-channel="${i}" title="${descriptions[i]}"><canvas width="108" height="76"></canvas>${labels[i]}</button>`).join('')}</div>
           <div class="pb-status" role="status"></div>
         </section><aside class="pb-side">
@@ -74,7 +75,7 @@ window.MirraPBR = (() => {
           <div class="pb-block"><div class="pb-title">${icon('cube')}表面<span class="pb-kind"></span></div>
           ${slider('rough','粗糙度',0,1)}${slider('metal','金属度',0,1)}${slider('bump','凹凸',0,3)}${slider('depthScale','立体深度',0,1)}${slider('tiles','平铺',1,8,1)}
           <div class="pb-geometry">
-            <label class="pb-flip" title="限制表面高度的突变，保留法线细节。适合硬币、雕刻和材质样品。"><input type="checkbox" data-toggle="shallow">浮雕平滑</label>
+            <label class="pb-flip" title="根据深度确定大轮廓，结合法线还原起伏，减轻阴影和高光导致的尖刺。点击深度可对比重建结果。"><input type="checkbox" data-toggle="shallow">浮雕平滑</label>
             <label class="pb-flip" title="从纯色背景和材质贴图估算轮廓与通孔，仅改变立体预览和保存效果。误切时可关闭。"><input type="checkbox" data-toggle="cutouts">镂空纯色背景</label>
           </div>
           <label class="pb-flip pb-normal-flip"><input type="checkbox" data-toggle="flipY">翻转法线绿通道</label></div>
@@ -82,6 +83,7 @@ window.MirraPBR = (() => {
             <div class="pb-title">${icon('layers')}贴图管理<button data-do="extract-all" ${inApp()?'':'hidden'}>${icon('star')}整套提取</button></div>
             <div class="pb-map-list">${[1,2,3].map(mapRow).join('')}
               <details class="pb-orm-group" open><summary>ORM 材质通道</summary>
+                <div class="pb-note pb-orm-warning" role="status" hidden>上游返回近灰度图，未采用。缺失通道暂用本地估算，可单独提取 ORM 或导入贴图。</div>
                 ${[7,4,5,6].map(mapRow).join('')}
                 <div class="pb-note">一次提取一张 ORM。R 环境遮蔽 · G 粗糙度 · B 金属度。可单独查看、导入和导出各通道。</div>
               </details></div>
@@ -96,7 +98,8 @@ window.MirraPBR = (() => {
     }
     function sync(){
         for(const key of ['model','lamp','drag','channel']){
-            for(const el of all('[data-'+key+']')) el.setAttribute('aria-pressed',Number(el.dataset[key])===(key==='channel'?channel:state[key]));
+            const current=key==='channel'?(channel===9?3:channel):state[key];
+            for(const el of all('[data-'+key+']')) el.setAttribute('aria-pressed',Number(el.dataset[key])===current);
         }
         for(const el of all('[data-value]')){
             const k=el.dataset.value;el.value=state[k];
@@ -113,6 +116,7 @@ window.MirraPBR = (() => {
         $('.pb-clean').hidden=!maps.original;
         $('.pb-clean input').checked=!!maps.estimated&&maps.base===maps.estimated;
         $('.pb-kind').textContent=maps.orm?'贴图偏移 · 0.50 原值':'本地估算';
+        $('.pb-orm-warning').hidden=!maps.ormRejected;
         $('input[type=color]').value=state.color;
         for(const el of all('[data-tint]'))el.setAttribute('aria-pressed',el.dataset.tint===state.color);
         for(const row of all('.pb-map')){
@@ -122,7 +126,10 @@ window.MirraPBR = (() => {
             row.querySelector('[data-remove]').disabled=!(packed||maps[k])||!!busy;
         }
         $('.pb-source').textContent=sourceName+'  /  '+labels[channel];
-        $('.pb-size').textContent=renderer?.w?renderer.w+' × '+renderer.h:'';
+        const compare=$('[data-do=compare-depth]');
+        compare.hidden=!(state.model===0&&state.shallow&&(channel===3||channel===9));
+        compare.textContent=channel===9?'查看原始深度':'查看浮雕高度';
+        $('.pb-size').textContent=channel===9?renderer.gridW+' × '+renderer.gridH:renderer?.w?renderer.w+' × '+renderer.h:'';
         $('.pb-handle').hidden=!!channel||!!state.drag;
         $('.pb-stage').dataset.drag=channel?'inspect':state.drag?'orbit':'light';
         $('[data-do=save]').lastChild.textContent=channel?'保存通道':'保存效果';
@@ -216,6 +223,21 @@ window.MirraPBR = (() => {
     function refresh(){
         renderer.upload(maps);sync();thumbnails();
     }
+    function grayPackedImage(source){
+        const sample=document.createElement('canvas');
+        sample.width=Math.min(192,source.width);
+        sample.height=Math.min(192,source.height);
+        const ctx=sample.getContext('2d',{willReadFrequently:true});
+        ctx.imageSmoothingEnabled=false;
+        ctx.drawImage(source,0,0,sample.width,sample.height);
+        return MirraPBRFlow.isGrayORM(ctx.getImageData(0,0,sample.width,sample.height).data);
+    }
+    async function isGrayResult(item){
+        const image=new Image();
+        image.src=await resultUri(item);
+        try{await image.decode()}catch{throw Error('无法读取 ORM 原图，未应用。')}
+        return grayPackedImage(image);
+    }
     // Suppress narrow, bright specular outliers with a local diffuse estimate.
     // Broad white pigment and saturated detail should not be treated as glare.
     function estimateBase(original){
@@ -303,6 +325,7 @@ window.MirraPBR = (() => {
         const k=slots[i];
         if(i>=4&&i<=6){
             writeScalar(maps,i-4,c);
+            if(scalarKeys.every((_,index)=>hasScalar(maps,index)))maps.ormRejected=false;
             if(c)sources[k]=from;else delete sources[k];
             if(maps.orm)sources.orm='本地合成';else delete sources.orm;
             if(i===5)state.rough=.5;
@@ -313,6 +336,7 @@ window.MirraPBR = (() => {
             if(!c)useEstimate();
         }
         if(k==='orm'){
+            maps.ormRejected=false;
             delete maps.mask;
             for(const name of scalarKeys)delete sources[name];
             state.metal=c ? .5 : 0;state.rough=.5;
@@ -328,12 +352,27 @@ window.MirraPBR = (() => {
         if(demo)await Promise.all(['normal','depth','orm','base'].map(async k=>{
             next[k]=await decode(await example((preset==='stone'?'stone-':'')+k));
         }));
+        const supplied={...bundle?.maps};
         if(bundle){
             // Decode into a private set before replacing the viewer's live maps.
             const target={w:next.original.width,h:next.original.height};
-            // A packed repair takes precedence over any older incomplete scalar set.
-            for(const [key,item] of Object.entries(bundle.maps)){
-                if(bundle.maps.orm&&scalarKeys.includes(key))continue;
+            next.ormRejected=!!bundle.ormRejected;
+            // Validate previously saved rounds as well. Prefer a good packed
+            // repair over partial scalar maps, but never replace them with gray.
+            if(supplied.orm){
+                const image=await decode(await resultUri(supplied.orm),target);
+                if(grayPackedImage(image)){
+                    bundle.onGrayORM?.(supplied.orm.setId);
+                    delete supplied.orm;
+                    next.ormRejected=!scalarKeys.every(key=>supplied[key]);
+                }else{
+                    next.orm=image;
+                    next.ormRejected=false;
+                    for(const key of scalarKeys)delete supplied[key];
+                }
+            }
+            for(const [key,item] of Object.entries(supplied)){
+                if(key==='orm')continue;
                 const image=await decode(await resultUri(item),target);
                 if(scalarKeys.includes(key))writeScalar(next,scalarKeys.indexOf(key),image);
                 else next[key]=image;
@@ -345,7 +384,7 @@ window.MirraPBR = (() => {
             // The lit reference belongs to Original. Keep the extracted albedo intact.
             maps.rawBase=maps.base||(bundle.legacy?maps.original:null);
             maps.baseLabel='AI 底色';
-            for(const k of Object.keys(bundle.maps))if(!bundle.maps.orm||!scalarKeys.includes(k))sources[k]='AI 生成';
+            for(const k of Object.keys(supplied))sources[k]='AI 生成';
             if(maps.mask)sources.orm='本地合成';
         }
         if(!maps.base)useEstimate();
@@ -361,6 +400,10 @@ window.MirraPBR = (() => {
         }
         if(maps.orm){state.metal=hasScalar(maps,2) ? .5 : 0;state.rough=.5}
         refresh();
+        if(maps.ormRejected){
+            $('.pb-orm-group').open=true;
+            return status('ORM 三通道几乎相同，未采用。缺失通道当前为本地估算。',true);
+        }
         status((maps.original.scaled?'预览和导出已等比缩至 '+Math.max(renderer.w,renderer.h)+' px，原文件保留。':'')+
             (demo?'样例含四张 AI 贴图。':bundle?(maps.rawBase&&maps.normal&&maps.depth&&maps.orm&&(!maps.mask||maps.mask.every(Boolean))?'已载入整套贴图。':'缺失通道使用本地估算。'):'')+'拖动光源，或切到「转动」查看表面。');
     }
@@ -388,7 +431,7 @@ window.MirraPBR = (() => {
     function inspect(i){
         channel=i;sync();redraw();
         status(descriptions[i]);
-        $('[data-channel="'+i+'"]').scrollIntoView({block:'nearest',inline:'nearest'});
+        $('[data-channel="'+(i===9?3:i)+'"]').scrollIntoView({block:'nearest',inline:'nearest'});
     }
     async function requestMaps(indices){
         if(busy||!inApp())return;
@@ -469,6 +512,7 @@ window.MirraPBR = (() => {
             const item=result.items.find(item=>item.ok);
             if(!item)throw Error(result.error||result.items[0].error||'未收到完整贴图');
             const c=await decode(await resultUri(item),true);
+            if(i===7&&grayPackedImage(c))throw Error('上游返回近灰度图，未覆盖现有材质。请检查原图或单独提取 ORM。');
             if(!batch.controller.signal.aborted)replaceMap(i,c,'AI 提取');
             return !batch.controller.signal.aborted;
         }finally{st.activeRequests.delete(requestId)}
@@ -588,7 +632,8 @@ window.MirraPBR = (() => {
             const square=i===0&&state.model!==0;
             const material=i>=4&&i<=7;
             const canvas=material?exportORM(i):renderer.canvas;
-            if(!material)renderer.draw(state,i,square?m:renderer.w,square?m:renderer.h);
+            if(i===9)renderer.draw(state,i,renderer.gridW,renderer.gridH);
+            else if(!material)renderer.draw(state,i,square?m:renderer.w,square?m:renderer.h);
             const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
             if(material)canvas.width=canvas.height=0;
             if(!png)throw Error('无法编码图片，请尝试较小底图');
@@ -667,6 +712,7 @@ window.MirraPBR = (() => {
             if(d.do==='stone')return task('load',()=>load(example('stone'),'釉面砖','stone',true));
             if(d.do==='owl')return task('load',()=>load(example('photo'),'陶瓷猫头鹰','',true));
             if(d.do==='cancel')return void cancel();
+            if(d.do==='compare-depth')return inspect(channel===9?3:9);
             if(d.do==='save'||d.do==='zip')return task('export',()=>save(d.do==='zip'));
             if(d.import)return choose(Number(d.import));
             if(d.do==='extract-all')return requestMaps(entireSet);
@@ -741,6 +787,6 @@ window.MirraPBR = (() => {
         if(set?.pbr)MirraPBRFlow.preview(set);
         else if(st?.viewerResult)void open(st.viewerResult);
     }
-    return {open,openResult};
+    return {open,openResult,isGrayResult};
 })();
 
