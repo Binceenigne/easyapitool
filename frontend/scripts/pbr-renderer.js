@@ -1,3 +1,86 @@
+// Determine coverage separately from height. A hole shows the backdrop even
+// when a generated depth map has copied the brightness of the backdrop.
+function pbrSurfaceMask(w,h,source,base,depth,normals,detect) {
+    const count=w*h, cover=new Float32Array(count), rim=[];
+    for(let i=0;i<count;i++)cover[i]=source[4*i+3]/255;
+    // Authored alpha always wins. Don't key out a colour in a textured scene.
+    if(!detect||cover.some(v=>v<.5))return cover;
+    for(let x=0;x<w;x++)rim.push(x,count-1-x);
+    for(let y=1;y<h-1;y++)rim.push(y*w,y*w+w-1);
+    const median=(a,c)=>rim.map(i=>a[i*4+c]).sort((x,y)=>x-y)[rim.length>>1];
+    const color=a=>[0,1,2].map(c=>median(a,c));
+    const outside=color(source), pigment=color(base), level=depth&&median(depth,0);
+    const distance=(a,j,b)=>Math.max(Math.abs(a[j]-b[0]),Math.abs(a[j+1]-b[1]),Math.abs(a[j+2]-b[2]));
+    const uniform=rim.filter(i=>distance(source,i*4,outside)<18&&distance(base,i*4,pigment)<18);
+    if(uniform.length<rim.length*.84)return cover;
+    const mask=new Uint8Array(count), openness=new Float32Array(count);
+    let solid=0;
+    for(let i=0;i<count;i++){
+        const j=i*4;
+        // A baked contact shadow on a uniform studio backdrop can be absent
+        // from the albedo. Only accept that evidence if it is flat as well.
+        let delta=distance(source,j,outside);
+        if(delta<140&&distance(base,j,pigment)<13&&depth&&Math.abs(depth[j]-level)<12&&
+            normals&&Math.abs(normals[j]-128)<14&&Math.abs(normals[j+1]-128)<14)delta=0;
+        if(delta>48)solid++;
+        // Prefer the actual silhouette over sub-pixel shifts between AI maps.
+        openness[i]=Math.min(1,Math.max(0,(46-delta)/30));
+        if(openness[i]>.5)mask[i]=1;
+    }
+    if(solid<count*.06)return cover;
+    const queue=new Int32Array(count);
+    function visit(i,end){
+        if(mask[i]===1){mask[i]=2;queue[end++]=i}
+        return end;
+    }
+    for(let seed=0;seed<count;seed++){
+        if(mask[seed]!==1)continue;
+        let end=visit(seed,0),border=false,back=0;
+        for(let k=0;k<end;k++){
+            const i=queue[k],x=i%w,j=4*i;
+            if(x===0||x===w-1||i<w||i>=count-w)border=true;
+            const flat=normals&&Math.abs(normals[j]-128)<20&&Math.abs(normals[j+1]-128)<20&&normals[j+2]>227;
+            const aligned=depth&&Math.abs(depth[j]-level)<22;
+            if(distance(base,j,pigment)<28&&(flat||aligned))back++;
+            if(x)end=visit(i-1,end);
+            if(x<w-1)end=visit(i+1,end);
+            if(i>=w)end=visit(i-w,end);
+            if(i<count-w)end=visit(i+w,end);
+        }
+        // A glint or a single matching texel must not puncture the surface.
+        if(!border&&(end<Math.max(6,count*.00008)||back<end*.48))continue;
+        for(let k=0;k<end;k++){
+            const i=queue[k];cover[i]=1-openness[i];
+        }
+    }
+    // Subcell contour interpolation keeps smooth rims free of staircase edges.
+    const raw=cover.slice();
+    for(let i=w+1;i<count-w-1;i++){
+        if(i%w===0||i%w===w-1)continue;
+        cover[i]=(raw[i]*4+raw[i-1]+raw[i+1]+raw[i-w]+raw[i+w])*.125;
+    }
+    return cover;
+}
+
+// Smooth only the displacement field. Albedo, normal and ORM data stay intact.
+function pbrReliefHeights(target,cover,w,h) {
+    const tmp=new Float32Array(target.length);
+    for(let n=0;n<4;n++){
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+            const i=y*w+x;
+            if(cover[i]<.5)continue;
+            let sum=2*target[i],weight=2;
+            if(x&&cover[i-1]>=.5){sum+=target[i-1];weight++}
+            if(x+1<w&&cover[i+1]>=.5){sum+=target[i+1];weight++}
+            if(y&&cover[i-w]>=.5){sum+=target[i-w];weight++}
+            if(y+1<h&&cover[i+w]>=.5){sum+=target[i+w];weight++}
+            tmp[i]=sum/weight;
+        }
+        target.set(tmp);
+    }
+    for(let i=0;i<target.length;i++)target[i]=cover[i]<.5?0:.46+(target[i]-.5)*.15;
+}
+
 // All UVs have +Y up. Only the base color uses sRGB. Other textures are data.
 window.MirraMaterialRenderer = class {
     constructor(canvas) {
@@ -21,6 +104,8 @@ window.MirraMaterialRenderer = class {
         attach(gl.VERTEX_SHADER, `#version 300 es
             layout(location=0) in vec3 point;
             layout(location=1) in vec2 mapped;
+            layout(location=2) in vec3 edge;
+            out vec3 side;
             uniform bool isMesh,farPass;
             uniform float farZ;
             uniform vec2 orbit;
@@ -29,6 +114,7 @@ window.MirraMaterialRenderer = class {
             out vec3 surface;
             ${rotation}
             void main(){
+                side=edge;
                 if(isMesh){
                     vec3 vertex=point;
                     if(farPass){
@@ -54,6 +140,7 @@ window.MirraMaterialRenderer = class {
         precision highp int;
         in vec2 uv;
         in vec3 surface;
+        in vec3 side;
         uniform bool isMesh,farPass;
         uniform float farZ;
         uniform sampler2D backdrop;
@@ -63,6 +150,7 @@ window.MirraMaterialRenderer = class {
         uniform sampler2D original, base, normal, depth, orm;
         uniform int channel, model, lamp;
         uniform bool hasBase, hasNormal, hasDepth, hasOrm, flipY;
+        uniform bool shallow;
         uniform vec3 ormMask;
         uniform vec2 lightXY, orbit, texel;
         uniform vec3 color;
@@ -143,7 +231,7 @@ window.MirraMaterialRenderer = class {
                 }
             }
             if(scale<.0001)return 1.;
-            vec2 heightWeights=vec2(1.,.16*bump);
+            vec2 heightWeights=vec2(1.,(shallow?.035:.16)*bump);
             vec2 origin=textureLod(elevationMap,p,0.).rg;
             float z=farPass?farZ:dot(origin-vec2(0.,.5),heightWeights);
             float travel=lamp==1?2.85:lightDistance;
@@ -206,6 +294,15 @@ window.MirraMaterialRenderer = class {
             vec3 local=normalAt(p);
             float h=relief(p,0.);
             vec3 dat=properties(p,h);
+            bool wall=isMesh&&dot(side.xy,side.xy)>.1;
+            if(wall){
+                // The exposed side of a cutout is lit by its own geometric normal.
+                local=unit(vec3(side.xy,.12));
+                albedo*=mix(.78,.44,side.z);
+                dat.r*=mix(.85,.45,side.z);
+                dat.g=max(dat.g,.44);
+                src.a=1.;
+            }
             if(isMesh&&farZ>=0.){
                 vec3 farColor=distantColor(p).rgb;
                 if(farPass){
@@ -213,7 +310,7 @@ window.MirraMaterialRenderer = class {
                     local=vec3(0.,0.,1.);
                     dat=vec3(1.,clamp(rough+.42,.12,1.),max(0.,metal-.5));
                     src.a=1.;
-                }else if(h<farZ+.062 || (h<farZ+.36 && distance(albedo,farColor)<.11)){
+                }else if(h<farZ+.062){
                     discard;
                 }
             }
@@ -243,7 +340,7 @@ window.MirraMaterialRenderer = class {
             vec3 diffuse=(1.-F)*(1.-dat.b)*pigment/PI;
             vec3 specular=D*G*F/max(4.*nv*nl,.0001);
             vec3 direct=(diffuse+specular)*nl*linearRGB(color)*power*attenuation;
-            if(nl>.001&&attenuation>.001)
+            if(!wall&&nl>.001&&attenuation>.001)
                 direct*=castShadow(p,isMesh?L:transpose(frame)*L,length(dist),metric);
             vec3 env=(pigment*(1.-dat.b)*(.87+.13*N.y)+sky(reflect(-V,N),r)*f0)*ambient*dat.r;
             vec3 hdr=max(vec3(0.),env+direct);
@@ -277,6 +374,14 @@ window.MirraMaterialRenderer = class {
         gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);
         gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.index);
+        this.walls=gl.createVertexArray();
+        this.wallBuffer=gl.createBuffer();
+        gl.bindVertexArray(this.walls);
+        gl.bindBuffer(gl.ARRAY_BUFFER,this.wallBuffer);
+        for(const [slot,size,offset] of [[0,3,0],[1,2,12],[2,3,20]]){
+            gl.enableVertexAttribArray(slot);
+            gl.vertexAttribPointer(slot,size,gl.FLOAT,false,32,offset);
+        }
         gl.bindVertexArray(null);
     }
     upload(maps) {
@@ -298,7 +403,7 @@ window.MirraMaterialRenderer = class {
         gl.uniform1f(u.aspect,this.w/this.h);
         if(gl.getError()!==gl.NO_ERROR)throw Error('显存不足，请使用较小的图像');
     }
-    buildRelief(flipY) {
+    buildRelief(flipY,detectHoles,shallow) {
         // A regular grid with two independent constraints: absolute depth and
         // local slopes measured from the normal map. Never smooth across a step.
         const {gl,maps}=this;
@@ -308,12 +413,16 @@ window.MirraMaterialRenderer = class {
             const c=document.createElement('canvas');
             c.width=w;c.height=h;
             const ctx=c.getContext('2d',{willReadFrequently:true});
-            ctx.imageSmoothingEnabled=false;
+            ctx.imageSmoothingEnabled=true;
+            ctx.imageSmoothingQuality='high';
             ctx.drawImage(source,0,0,w,h);
             return ctx.getImageData(0,0,w,h).data;
         };
         const input=sample(maps.depth||maps.base||maps.original),normals=maps.normal&&sample(maps.normal);
-        const alpha=maps.depth?sample(maps.original):input;
+        const original=sample(maps.original);
+        const cover=pbrSurfaceMask(w,h,original,detectHoles&&maps.base?sample(maps.base):original,
+            maps.depth?input:null,normals,detectHoles);
+        const cut=cover.some(v=>v<.5);
         const field=()=>new Float32Array(length);
         const target=field(),gx=field(),gy=field(),right=field(),down=field();
         const step=2/(.52*Math.min(w,h));
@@ -329,7 +438,8 @@ window.MirraMaterialRenderer = class {
                 gy[i]=slope((normals[j+1]-128)/z)*(flipY?-1:1);
             }
         }
-        if(!maps.depth){
+        if(shallow)pbrReliefHeights(target,cover,w,h);
+        else if(!maps.depth){
             const tmp=field();
             for(let n=0;n<10;n++){
                 for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -342,13 +452,19 @@ window.MirraMaterialRenderer = class {
         // Split a distant backdrop only if a coherent depth layer is supported
         // by most border samples. Otherwise retain a continuous relief surface.
         this.farZ=-1;
-        if(maps.depth){
+        // A shallow surface has no distant plane. Preserve all its material
+        // channels even at heights which happen to match the border.
+        if(maps.depth&&!shallow&&!cut){
             const border=[];
             for(let x=0;x<w;x++)border.push(target[x],target[length-w+x]);
             for(let y=0;y<h;y++)border.push(target[y*w],target[y*w+w-1]);
             border.sort((a,b)=>a-b);
             const floor=border[border.length>>1];
-            if(floor<.6&&border.filter(v=>Math.abs(v-floor)<.04).length>border.length*.7){
+            // Reject a false background when the border cuts through the middle
+            // of the height field, e.g. a dark glossy object on a light surface.
+            let behind=0;
+            for(const v of target)if(v<floor-.045)behind++;
+            if(floor<.6&&behind<length*.01&&border.filter(v=>Math.abs(v-floor)<.04).length>border.length*.7){
                 const colors=sample(maps.base||maps.original);
                 const farPixels=new Uint8Array(4*length),mask=new Uint8Array(length);
                 let valid=0,front=0;
@@ -395,8 +511,9 @@ window.MirraMaterialRenderer = class {
         const weight=(a,b)=>Math.abs(a-b)>jump?0:1/(1+Math.pow((a-b)/.07,2));
         for(let y=0;y<h;y++)for(let x=0;x<w;x++){
             const i=y*w+x;
-            if(x<w-1)right[i]=weight(target[i],target[i+1]);
-            if(y<h-1)down[i]=weight(target[i],target[i+w]);
+            if(cover[i]<.5)continue;
+            if(x<w-1&&cover[i+1]>=.5)right[i]=weight(target[i],target[i+1]);
+            if(y<h-1&&cover[i+w]>=.5)down[i]=weight(target[i],target[i+w]);
         }
         let z=target.slice(),next=field();
         const anchor=maps.depth ? .36 : .095;
@@ -412,6 +529,26 @@ window.MirraMaterialRenderer = class {
             }
             [next,z]=[z,next];
         }
+        // Keep adjacent surface slopes bounded even at maximum depth. Two
+        // opposing sweeps constrain both creases and isolated depth outliers.
+        if(shallow){
+            const span=1.6/Math.max(w,h);
+            for(const dir of [1,-1]){
+                for(let i=dir>0?0:length-1;i>=0&&i<length;i+=dir){
+                    if(cover[i]<.5)continue;
+                    const x=i%w;
+                    let lo=0,hi=1;
+                    if((dir>0?x>0:x<w-1)&&cover[i-dir]>=.5){
+                        lo=z[i-dir]-span;hi=z[i-dir]+span;
+                    }
+                    const up=i-dir*w;
+                    if(up>=0&&up<length&&cover[up]>=.5){
+                        lo=Math.max(lo,z[up]-span);hi=Math.min(hi,z[up]+span);
+                    }
+                    z[i]=lo>hi?(lo+hi)*.5:Math.min(hi,Math.max(lo,z[i]));
+                }
+            }
+        }
         const elevation=new Uint8Array(length*4);
         for(let i=0;i<length;i++){
             const j=4*i,dst=4*((h-1-Math.floor(i/w))*w+i%w);
@@ -420,7 +557,7 @@ window.MirraMaterialRenderer = class {
             const detail=normals?(z[i]-target[i])*3.5:(raw-target[i])*1.5;
             elevation[dst]=Math.round(255*(isFar?this.farZ:z[i]));
             elevation[dst+1]=isFar?128:Math.round(255*Math.max(0,Math.min(1,.5+detail)));
-            elevation[dst+2]=alpha[j+3];
+            elevation[dst+2]=Math.round(255*cover[i]);
             elevation[dst+3]=255;
         }
         gl.activeTexture(gl.TEXTURE6);
@@ -430,14 +567,67 @@ window.MirraMaterialRenderer = class {
         gl.generateMipmap(gl.TEXTURE_2D);
         // Use separate UVs along occlusion walls. Only the far side supplies
         // their color, so the foreground cannot be drawn twice during a drag.
-        const vertex=new Float32Array(length*5),edges=[],indices=new Uint32Array((w-1)*(h-1)*6);
+        const vertex=new Float32Array(length*5),edges=[],walls=[],indices=new Uint32Array((w-1)*(h-1)*(cut?12:6));
         let count=0;
         for(let y=0;y<h;y++)for(let x=0;x<w;x++){
             const i=y*w+x,u=x/(w-1),v=1-y/(h-1);
             vertex[i*5]=u;vertex[i*5+1]=v;vertex[i*5+2]=z[i];
             vertex[i*5+3]=u;vertex[i*5+4]=v;
         }
+        // Clip intersecting triangles along the coverage contour. Extrude
+        // only that contour, leaving the opening clear down to the back.
+        const boundary=(inside,outside)=>{
+            const t=(cover[inside]-.5)/(cover[inside]-cover[outside]);
+            const u=vertex[5*inside],v=vertex[5*inside+1];
+            const x=u+(vertex[5*outside]-u)*t,y=v+(vertex[5*outside+1]-v)*t;
+            const idx=length+edges.length/5;
+            edges.push(x,y,z[inside],u,v);
+            return {x,y,u,v,z:z[inside],idx};
+        };
+        const rim=(p,q)=>{
+            const dx=(q.x-p.x)*this.w,dy=(q.y-p.y)*this.h;
+            const len=Math.hypot(dx,dy);
+            if(len<.001)return;
+            const nx=dy/len,ny=-dx/len;
+            // Move the material sample slightly inwards to avoid a white fringe.
+            for(const [v,back] of [[p,0],[q,0],[p,1],[q,0],[q,1],[p,1]]){
+                const base=shallow ? .365 : Math.max(0,v.z-.045);
+                const ax=Math.round(v.x*(w-1)),ay=Math.round((1-v.y)*(h-1));
+                const i=ay*w+ax;
+                let sx=nx,sy=ny;
+                if(ax>1&&ax<w-2&&ay>1&&ay<h-2){
+                    const dx=cover[i-1]-cover[i+1]+cover[i-2]-cover[i+2];
+                    const dy=cover[i+w]-cover[i-w]+cover[i+2*w]-cover[i-2*w];
+                    const l=Math.hypot(dx,dy);
+                    if(l>.1){sx=dx/l;sy=dy/l}
+                }
+                walls.push(v.x,v.y,back?base:v.z,v.u-sx/(w-1),v.v-sy/(h-1),sx,sy,back);
+            }
+        };
+        const clipped=(a,b,c)=>{
+            // a has the lone sign. Preserve the winding of the original face.
+            if(cover[a]>=.5){
+                const p=boundary(a,b),q=boundary(a,c);
+                indices[count++]=a;indices[count++]=p.idx;indices[count++]=q.idx;
+                rim(p,q);
+            }else{
+                const p=boundary(b,a),q=boundary(c,a);
+                indices[count++]=b;indices[count++]=c;indices[count++]=q.idx;
+                indices[count++]=b;indices[count++]=q.idx;indices[count++]=p.idx;
+                rim(q,p);
+            }
+        };
         const triangle=(a,b,c)=>{
+            if(cut){
+                const A=cover[a]>=.5,B=cover[b]>=.5,C=cover[c]>=.5;
+                if(!A&&!B&&!C)return;
+                if(A!==B||B!==C){
+                    if(B===C)clipped(a,b,c);
+                    else if(A===C)clipped(b,c,a);
+                    else clipped(c,a,b);
+                    return;
+                }
+            }
             if(this.farZ>=0&&Math.min(target[a],target[b],target[c])<=this.farZ+.062)return;
             const lo=Math.min(z[a],z[b],z[c]),hi=Math.max(z[a],z[b],z[c]);
             if(hi-lo<=jump){indices[count++]=a;indices[count++]=b;indices[count++]=c;return}
@@ -466,9 +656,14 @@ window.MirraMaterialRenderer = class {
         gl.bufferSubData(gl.ARRAY_BUFFER,0,vertex);
         if(edges.length)gl.bufferSubData(gl.ARRAY_BUFFER,vertex.byteLength,new Float32Array(edges));
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER,this.wallBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(walls),gl.STATIC_DRAW);
+        this.wallCount=walls.length/8;
         gl.bindVertexArray(null);
         this.count=count;
         this.lastY=flipY;
+        this.lastCut=detectHoles;
+        this.lastShallow=shallow;
         this.rebuild=false;
     }
     draw(s,channel,width,height) {
@@ -490,7 +685,12 @@ window.MirraMaterialRenderer = class {
         gl.uniform2fv(u.orbit,s.orbit);
         gl.uniform3fv(u.color,s.color.slice(1).match(/../g).map(x=>parseInt(x,16)/255));
         const useMesh=channel===0&&s.model===0;
-        if(channel===0&&(this.rebuild||this.lastY!==s.flipY))this.buildRelief(s.flipY);
+        const shallow=useMesh&&(s.shallow??(this.maps.preset==='relief'));
+        const detectHoles=useMesh&&(s.cutouts??shallow);
+        if(channel===0&&(this.rebuild||this.lastY!==s.flipY||this.lastCut!==detectHoles||this.lastShallow!==shallow)){
+            this.buildRelief(s.flipY,detectHoles,shallow);
+        }
+        gl.uniform1i(u.shallow,shallow);
         gl.uniform1f(u.shadowStrength,s.shadows?s.shadowStrength:0);
         gl.uniform1f(u.softness,s.softness);
         gl.uniform1i(u.isMesh,useMesh);
@@ -507,6 +707,10 @@ window.MirraMaterialRenderer = class {
             gl.enable(gl.DEPTH_TEST);
             gl.bindVertexArray(this.mesh);
             gl.drawElements(gl.TRIANGLES,this.count,gl.UNSIGNED_INT,0);
+            if(this.wallCount&&s.depthScale>0){
+                gl.bindVertexArray(this.walls);
+                gl.drawArrays(gl.TRIANGLES,0,this.wallCount);
+            }
             gl.disable(gl.DEPTH_TEST);
             gl.bindVertexArray(null);
         }else gl.drawArrays(gl.TRIANGLES,0,3);
@@ -515,6 +719,8 @@ window.MirraMaterialRenderer = class {
         const {gl}=this;
         this.textures.forEach(({tex})=>gl.deleteTexture(tex));
         gl.deleteVertexArray(this.mesh);
+        gl.deleteVertexArray(this.walls);
+        gl.deleteBuffer(this.wallBuffer);
         gl.deleteBuffer(this.index);
         gl.deleteBuffer(this.vertex);
         gl.deleteProgram(this.program);

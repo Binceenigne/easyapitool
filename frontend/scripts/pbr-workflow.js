@@ -6,17 +6,19 @@ const PBR_MAP_RECIPE = {
         + 'R 表示左右，向右大于 128，向左小于 128。G 表示上下，向上大于 128，向下小于 128。B 表示朝向镜头的程度，正对镜头为 255，与视线垂直为 128。'
         + '正面平坦处为蓝紫色 RGB(128,128,255)。法线向右倾斜 45° 约为 RGB(218,128,218)，向上倾斜 45° 约为 RGB(128,218,218)。',
     depth: '相对深度（Depth）。纯黑 #000000（0）表示最远，纯白 #FFFFFF（255）表示最近，中灰 #808080（128）表示远近中点。'
-        + '越靠近镜头越亮，越远离镜头越暗。同一表面向镜头凸起的部分比周围亮，凹下的部分比周围暗。灰度只随深度变化，忽略原图颜色、阴影和高光。',
+        + '越靠近镜头越亮，越远离镜头越暗。同一表面向镜头凸起的部分比周围亮，凹下的部分比周围暗。等深处灰度相同，透过通孔看到的背景与外部同一背景灰度一致。灰度只随几何深度变化，忽略原图颜色、阴影、高光与细碎纹理。',
     ao: '环境遮蔽（AO）。纯黑 #000000（0）表示完全遮蔽，纯白 #FFFFFF（255）表示完全开放，中灰 #808080（128）表示约一半环境光可达。'
         + '环境光越难到达越暗。忽略材质固有色、直射光、投影和高光。',
     rough: '粗糙度（Roughness）。纯黑 #000000（0）表示光滑镜面，纯白 #FFFFFF（255）表示最粗糙，中灰 #808080（128）表示粗糙度约 0.5。'
         + '反射越锐利越暗，越分散越亮。根据表面处理判断，勿反转为光泽度（Glossiness）。',
     metal: '金属度（Metallic）。纯黑 #000000（0）表示非金属，纯白 #FFFFFF（255）表示裸露金属。锈层、油漆、石材、木材和陶瓷为黑色。'
         + '灰色只表示混合覆盖，中灰 #808080（128）表示约一半像素面积为裸露金属。高光亮度不代表金属度。',
-    // Older sets can still resume a single packed map.
-    orm: 'ORM 贴图。每个像素的三个通道分别写入独立的 0–255 数值。R 红通道为环境遮蔽，0 完全遮蔽，255 完全开放。'
-        + 'G 绿通道为粗糙度，0 光滑镜面，255 最粗糙。B 蓝通道为金属度，0 非金属，255 裸露金属。'
+    orm: '只输出一张打包的线性 RGB ORM 贴图。每个像素的三个通道分别写入独立的 0–255 数值。'
+        + 'R 红通道为环境遮蔽，0 完全遮蔽，255 完全开放，128 表示约一半环境光可达。忽略投影和固有色。'
+        + 'G 绿通道为粗糙度，0 光滑镜面，255 最粗糙，128 为中等粗糙。反射越清晰，G 越低。勿反转为光泽度。'
+        + 'B 蓝通道为金属度，0 非金属，255 裸露金属，灰色仅用于混合边界。石材、玻璃、油漆和锈层均为 0。'
         + '例如完全开放的粗糙度 0.5 非金属为 RGB(255,128,0)，完全开放的镜面金属为 RGB(255,0,255)。'
+        + '按同一位置的真实材质编码，不用原图的明暗或高光作为通道值，不把三个通道画成三张图。'
 };
 
 window.MirraPBRFlow = (() => {
@@ -24,9 +26,8 @@ window.MirraPBRFlow = (() => {
     // already store BaseColor there, even when no child rounds have finished.
     const labels = { reference: '参考图', base: '底色', normal: '法线', depth: '深度', ao: '环境遮蔽', rough: '粗糙度', metal: '金属度', orm: 'ORM' };
     const components = ['ao', 'rough', 'metal'];
-    const stages = ['reference', 'base', 'normal', 'depth', ...components];
-    const packed = ['reference', 'base', 'normal', 'depth', 'orm'];
-    const stagesFor = set => set.pbr.legacy ? packed.slice(1) : set.pbr.split ? stages : packed;
+    const stages = ['reference', 'base', 'normal', 'depth', 'orm'];
+    const stagesFor = set => set.pbr.legacy ? stages.slice(1) : stages;
     const scenes = { auto: '随风格', scene: '深度场景', photo: '静物摄影', paint: '插画场景', relief: '浅浮雕',
         custom: '无缝材质', stone: '釉面砖', metal: '氧化铜', wood: '拼花木', cloth: '斜纹布' };
     const roots = /^pbr-(ref-|full-)?(\w+)-[0-9a-f]{32}$/;
@@ -47,8 +48,10 @@ window.MirraPBRFlow = (() => {
         ].filter(Boolean).join('\n');
     }
     const primary = set => set.items?.find(item => item.status === 'completed')?.result;
-    const missing = set => stagesFor(set).filter((k, index) => index === 0 ? !primary(set)?.path : !set.pbr.maps[k]);
-    const create = (preset, version = 'full-') => ({ preset, legacy: !version, split: version === 'full-',
+    // A complete set from the previous split-channel version needs no paid migration.
+    const hasMap = (maps, key) => !!maps[key] || (key === 'orm' && components.every(c => maps[c]));
+    const missing = set => stagesFor(set).filter((k, index) => index === 0 ? !primary(set)?.path : !hasMap(set.pbr.maps,k));
+    const create = (preset, version = 'ref-') => ({ preset, legacy: !version,
         maps: {}, memberIds: [], batch: null, error: '', running: false, folded: false });
     const allowed = () => activeImageTier()?.visualSkills !== false && imageTierFeature('imageEditing')
         && imageReferenceLimit() > 0 && imageTierAllows('formats', 'png');
@@ -124,7 +127,7 @@ window.MirraPBRFlow = (() => {
             ? '已添加参考图，可补充材质、颜色或构图要求'
             : '描述材质或场景，例如「雨后青石板，石缝里有苔藓」';
         if (flow && !button.disabled) {
-            button.title = button.dataset.imageTip = '先生成参考图，再提取底色、法线、深度、环境遮蔽、粗糙度和金属度。共 7 个生图任务，ORM 在本地合成。';
+            button.title = button.dataset.imageTip = '先生成参考图，再提取底色、法线、深度和一张 ORM。共 5 个生图任务。';
         }
     }
 
@@ -174,8 +177,8 @@ window.MirraPBRFlow = (() => {
         const prompt = set.originalPrompt || set.prompt || '图片生成';
         const suffix = set.pbr?.legacy ? 'BaseColor' : 'Reference';
         const rows = [{ setId: set.setId, sessionId: set.sessionId, prompt: set.pbr ? prompt + ' - ' + suffix : prompt }];
-        const names = { base: 'BaseColor', ao: 'AO', rough: 'Roughness', metal: 'Metallic' };
-        if (set.pbr) for (const key of stagesFor(set).slice(1)) {
+        const names = { base: 'BaseColor', ao: 'AO', rough: 'Roughness', metal: 'Metallic', orm: 'ORM' };
+        if (set.pbr) for (const key of [...stagesFor(set).slice(1), ...components]) {
             const map = set.pbr.maps[key];
             if (map) rows.push({ setId: map.setId, sessionId: set.sessionId, prompt: prompt + ' - ' + (names[key] || key) });
         }
@@ -216,7 +219,7 @@ window.MirraPBRFlow = (() => {
         if (!primary(set) || activeImageTier()?.visualSkills === false) return;
         const preset = set.pbr.preset;
         void MirraPBR.open(primary(set), isSurface(preset) ? preset : '', {
-            maps: { ...set.pbr.maps }, legacy: set.pbr.legacy, title: scenes[preset]
+            maps: { ...set.pbr.maps }, legacy: set.pbr.legacy, title: scenes[preset], preset
         });
     }
     function previewButton(set) {
@@ -235,28 +238,30 @@ window.MirraPBRFlow = (() => {
         const flow = set.pbr;
         function indicator(key) {
             const item = document.createElement('span');
-            const active = flow.batch?.active.has(key), failed = flow.batch?.errors[key];
+            const part = components.includes(key);
+            const stage = part ? 'orm' : key;
+            const active = !part && flow.batch?.active.has(stage), failed = flow.batch?.errors[stage];
+            const done = part ? flow.maps[key] || flow.maps.orm : !pending.includes(key);
             item.dataset.stage = key;
-            item.className = !pending.includes(key) ? 'done' : active ? 'active' : failed ? 'failed' : '';
+            item.className = done ? 'done' : active ? 'active' : failed ? 'failed' : '';
             item.innerHTML = iconMarkup(item.className === 'done' ? 'circle-check' : active ? 'loader-circle' : failed ? 'circle-alert' : 'circle',
                 active ? 'icon-12 is-spinning' : 'icon-12');
-            item.append(labels[key]);
+            item.append(part ? ['R','G','B'][components.indexOf(key)] + ' · ' + labels[key] : labels[key]);
             if (key === 'reference') item.title = '先生成完整画面，后续贴图都以这张图为准';
             if (key === 'orm') item.title = '环境遮蔽、粗糙度和金属度';
             if (failed) item.title = failed;
             return item;
         }
         for (const key of stagesFor(set)) {
-            if (!components.includes(key)) strip.append(indicator(key));
+            if (key !== 'orm') strip.append(indicator(key));
         }
-        if (flow.split) {
+        if (stagesFor(set).includes('orm')) {
             const toggle = document.createElement('button'), row = document.createElement('div');
             toggle.type = 'button';
             toggle.className = 'pb-orm-toggle';
             row.className = 'pb-orm-stages';
-            const done = components.filter(k => flow.maps[k]).length;
-            toggle.title = '环境遮蔽、粗糙度、金属度分别生成，预览和导出时自动合成 ORM';
-            toggle.append('ORM ' + done + '/3');
+            toggle.title = '一次生成一张 ORM，展开查看各通道';
+            toggle.append(indicator('orm'));
             toggle.insertAdjacentHTML('beforeend', iconMarkup('chevron-down', 'icon-12'));
             row.append(...components.map(indicator));
             const sync = () => {
@@ -294,7 +299,7 @@ window.MirraPBRFlow = (() => {
         dialog.querySelector('strong').textContent = (fresh ? '生成 PBR 资产' : '补齐 PBR 贴图') + ' · ' + scenes[preset];
         dialog.querySelector('div').textContent = (fresh ? '参考图 → ' : '') + maps.map(k => labels[k]).join(' · ');
         dialog.querySelector('p').textContent = (fresh
-            ? (referenceCount ? '结合已添加的 ' + referenceCount + ' 张图片，' : '') + '先生成参考图，再提取六张贴图。ORM 在本地合成。'
+            ? (referenceCount ? '结合已添加的 ' + referenceCount + ' 张图片，' : '') + '先生成参考图，再提取四张贴图。ORM 只生成一次。'
             : '沿用已保存的原图，仅生成缺失的贴图。')
             + (IMAGE_MODEL_LABELS[model] || model) + ' 将提交 ' + steps.length + ' 个生图任务，按实际用量计费。';
         document.body.append(dialog);
@@ -353,7 +358,7 @@ window.MirraPBRFlow = (() => {
         const confirm = await confirmRun(steps, opts.imageModel, preset, paths.length);
         if (!confirm) return;
         if (existing && (!imageGenerationSetById(existing.setId) || existing.pbr.running)) return;
-        const root = existing?.setId || 'pbr-full-' + preset + '-' + uuid();
+        const root = existing?.setId || 'pbr-ref-' + preset + '-' + uuid();
         const set = existing || createImageGenerationSet(root, 1, title, { ...opts, ...reasoning,
             originalPrompt: title, reasoningStatus: think ? 'running' : 'idle', webSearchEnabled });
         const flow = set.pbr ||= create(preset);
@@ -363,7 +368,7 @@ window.MirraPBRFlow = (() => {
         closeImageGenerationControls();
         closeImageReasoningMenu();
         state().activeRequests.set(root, { requestId: root, sessionId: root, startedAt: Date.now() });
-        // Coalesce simultaneous starts/completions so a batch doesn't rebuild the gallery six times.
+        // Coalesce simultaneous starts/completions into one gallery refresh.
         let frame = 0;
         const refresh = () => {
             if (frame) return;
@@ -382,7 +387,7 @@ window.MirraPBRFlow = (() => {
                 ...(first ? { ...reasoning, originalPrompt: title, webSearchEnabled }
                     : { originalPrompt: 'PBR · ' + labels[stage], reasoningMode: 'instant', webSearchEnabled: false }) };
             const source = first ? paths : [primary(set).path];
-            const materialHint = ['base', 'rough', 'metal'].includes(stage)
+            const materialHint = ['base', 'orm'].includes(stage)
                 ? '原始描述（仅用于辨别材质、涂层和表面处理）：' + JSON.stringify(Array.from(title).slice(0, 1600).join(''))
                 : '';
             const message = first ? instructions : mapPrompt(stage, [materialHint,

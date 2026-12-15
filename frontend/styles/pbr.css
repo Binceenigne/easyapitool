@@ -87,6 +87,8 @@ dialog.pb-panel {
 .pb-tint button[aria-pressed=true]{outline:1px solid var(--text-soft);outline-offset:3px}
 .pb-tint input[type=color]{display:block;width:26px;height:24px;padding:0;background:none;border:none;cursor:pointer}
 .pb-flip input{width:15px;height:15px;accent-color:var(--pb-accent);margin:0}
+.pb-geometry{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.pb-geometry label{cursor:pointer;gap:6px}
 .pb-map{gap:2px;min-height:34px}
 .pb-map button{font-size:12px;height:28px;padding:0 5px;color:var(--image-blue);gap:3px}
 .pb-map button svg{width:13px;height:13px}
@@ -186,7 +188,7 @@ dialog.pb-panel {
 .pb-asset-strip button { padding:4px 8px }
 .pb-asset-strip .pb-resume{margin-left:auto}
 .pb-asset-strip .pb-orm-toggle{display:inline-flex;align-items:center;gap:4px;font-size:inherit}
-.pb-orm-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.pb-orm-toggle[aria-expanded=true]>svg{transform:rotate(180deg)}
 .pb-orm-stages:not([hidden]){order:1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;width:100%;border-top:1px solid var(--border);padding-top:7px}
 .pb-parallel:not([hidden]){display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);font-size:12px;margin:0 0 14px}
 .pb-parallel input{accent-color:var(--image-blue);margin:0}
