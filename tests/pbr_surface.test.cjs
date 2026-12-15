@@ -46,6 +46,20 @@ test('Relief suppresses single-pixel spikes without blurring across a hole', () 
     assert.ok(z[spike]>z[0] && z[spike]-z[0]<.02);
 });
 
+test('Shadow heights keep the original step after relief smoothing and exclude holes', () => {
+    const w=64, cover=new Float32Array(w*w).fill(1);
+    const surface=new Float32Array(w*w).fill(.32);
+    for(let y=0;y<w;y++)surface.fill(.68,y*w+32,(y+1)*w);
+    const hole=12*w+10, left=30*w+29, right=30*w+34;
+    surface[hole]=1;
+    cover[hole]=0;
+    const casters=ctx.pbrReliefHeights(surface,cover,w,w);
+    assert.ok(surface[right]-surface[left]<.06);
+    assert.ok(casters[right]-casters[left]>.34);
+    assert.equal(casters[hole],0);
+    assert.ok(Math.abs(casters[hole+1]-.32)<1e-6);
+});
+
 test('New packed sets and previous split sets both reopen without regeneration', () => {
     const id='f'.repeat(32);
     function load(prefix,components){

@@ -65,6 +65,9 @@ function pbrSurfaceMask(w,h,source,base,depth,normals,detect) {
 // Smooth only the displacement field. Albedo, normal and ORM data stay intact.
 function pbrReliefHeights(target,cover,w,h) {
     const tmp=new Float32Array(target.length);
+    // Capture denoised relief before compressing the mesh. Its local height
+    // differences must survive for light rays to hit the raised edges.
+    let occluders;
     for(let n=0;n<4;n++){
         for(let y=0;y<h;y++)for(let x=0;x<w;x++){
             const i=y*w+x;
@@ -77,8 +80,10 @@ function pbrReliefHeights(target,cover,w,h) {
             tmp[i]=sum/weight;
         }
         target.set(tmp);
+        if(n===1)occluders=target.slice();
     }
     for(let i=0;i<target.length;i++)target[i]=cover[i]<.5?0:.46+(target[i]-.5)*.15;
+    return occluders;
 }
 
 // All UVs have +Y up. Only the base color uses sRGB. Other textures are data.
@@ -144,7 +149,7 @@ window.MirraMaterialRenderer = class {
         uniform bool isMesh,farPass;
         uniform float farZ;
         uniform sampler2D backdrop;
-        uniform sampler2D elevationMap;
+        uniform highp sampler2D elevationMap;
         uniform float depthScale,shadowStrength,softness;
         out vec4 frag;
         uniform sampler2D original, base, normal, depth, orm;
@@ -231,9 +236,10 @@ window.MirraMaterialRenderer = class {
                 }
             }
             if(scale<.0001)return 1.;
-            vec2 heightWeights=vec2(1.,(shallow?.035:.16)*bump);
-            vec2 origin=textureLod(elevationMap,p,0.).rg;
-            float z=farPass?farZ:dot(origin-vec2(0.,.5),heightWeights);
+            vec2 heightWeights=shallow?vec2(.62,.24*bump):vec2(1.,.16*bump);
+            vec3 origin=textureLod(elevationMap,p,0.).rgb;
+            if(shallow)origin.rg/=max(.5,origin.b);
+            float z=farPass?farZ:dot(origin.rg-vec2(0.,.5),heightWeights);
             float travel=lamp==1?2.85:lightDistance;
             if(ray.z>.001)travel=min(travel,scale*(1.25-z)/ray.z);
             if(isMesh){
@@ -241,17 +247,23 @@ window.MirraMaterialRenderer = class {
                 travel=min(travel,min(abs(bounds.x),abs(bounds.y)));
             }
             if(travel<.0001)return 1.;
-            float bias=scale*.0055;
+            float bias=scale*(shallow ? .003 : .0055);
+            // As the blocker moves away from the receiver, sample a wider
+            // footprint. Preserve sharp contact and exclude empty cutouts.
+            vec2 density=vec2(textureSize(elevationMap,0))/(2.*metric);
+            float cone=shallow?softness*.21*max(density.x,density.y):0.;
             float blocked=0.;
             // Quadratic spacing resolves close contact even for a distant light.
             for(int j=1;j<=44;j++){
                 float f=float(j)/44.;
                 float t=travel*f*(.14+.86*f);
                 vec2 xy=p+t*across;
-                vec3 h=textureLod(elevationMap,xy,0.).rgb;
+                float lod=clamp(log2(max(1.,t*cone)),0.,2.5);
+                vec3 h=textureLod(elevationMap,xy,lod).rgb;
+                if(shallow)h.rg/=max(.5,h.b);
                 float dh=scale*(dot(h.rg-vec2(0.,.5),heightWeights)-z)-t*(ray.z+curvature*t);
-                float radius=max(.0001,t*softness*.22);
-                float occlusion=smoothstep(bias-radius*.3,bias+radius,dh)*h.b;
+                float radius=max(.0001,t*softness*(shallow ? .58 : .22));
+                float occlusion=smoothstep(bias-radius*(shallow ? .72 : .3),bias+radius,dh)*h.b;
                 blocked=max(blocked,occlusion);
                 if(blocked>.995)break;
             }
@@ -438,8 +450,8 @@ window.MirraMaterialRenderer = class {
                 gy[i]=slope((normals[j+1]-128)/z)*(flipY?-1:1);
             }
         }
-        if(shallow)pbrReliefHeights(target,cover,w,h);
-        else if(!maps.depth){
+        const occluders=shallow?pbrReliefHeights(target,cover,w,h):null;
+        if(!shallow&&!maps.depth){
             const tmp=field();
             for(let n=0;n<10;n++){
                 for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -554,9 +566,13 @@ window.MirraMaterialRenderer = class {
             const j=4*i,dst=4*((h-1-Math.floor(i/w))*w+i%w);
             const raw=maps.depth?input[j]/255:.26+.38*(.25*input[j]+.58*input[j+1]+.17*input[j+2])/255;
             const isFar=this.farZ>=0&&raw<this.farZ+.062;
-            const detail=normals?(z[i]-target[i])*3.5:(raw-target[i])*1.5;
-            elevation[dst]=Math.round(255*(isFar?this.farZ:z[i]));
-            elevation[dst+1]=isFar?128:Math.round(255*Math.max(0,Math.min(1,.5+detail)));
+            const height=occluders?.[i]??z[i];
+            const detail=normals?(z[i]-target[i])*3.5:(raw-(occluders?.[i]??target[i]))*1.5;
+            // Premultiply height by coverage so the mip levels average only
+            // the solid material around a hole, regardless of background colour.
+            const weight=shallow?cover[i]:1;
+            elevation[dst]=Math.round(255*weight*(isFar?this.farZ:height));
+            elevation[dst+1]=isFar?128:Math.round(255*weight*Math.max(0,Math.min(1,.5+detail)));
             elevation[dst+2]=Math.round(255*cover[i]);
             elevation[dst+3]=255;
         }
