@@ -6,9 +6,11 @@ from .platform import *
 from .rpc import ControllerRpcClient, ControllerRpcServer
 from .controller import AppController
 from .web_api import WebApi
+from .agent_tools.server import LocalAgent
 
 class BackgroundApp:
-    def __init__(self, asset_cache: StaticAssetCache | None = None) -> None:
+    def __init__(self, asset_cache: StaticAssetCache | None = None, *, headless=False) -> None:
+        self.headless = headless
         self.rpc_address = rf"\\.\pipe\API_TOOLS_{os.getpid()}_{uuid.uuid4().hex}"
         self.rpc_authkey = os.urandom(32)
         self.ui_process: multiprocessing.Process | None = None
@@ -17,7 +19,9 @@ class BackgroundApp:
             asset_cache,
             ui_show_callback=self.show_ui,
             ui_hide_callback=self.hide_ui,
+            import_environment=not headless,
         )
+        self.controller.local_agent = LocalAgent(self.controller, background_only=lambda: self.headless)
         self.rpc_server = ControllerRpcServer(
             self.controller, self.rpc_address, self.rpc_authkey
         )
@@ -27,9 +31,11 @@ class BackgroundApp:
 
     def start(self) -> None:
         self.rpc_server.start()
-        self.controller.start_workers()
+        self.controller.local_agent.initialize(self.headless)
         threading.Thread(target=self._show_event_loop, name="show-window-event", daemon=True).start()
-        self.show_ui()
+        if not self.headless:
+            self.controller.start_workers()
+            self.show_ui()
 
     def _show_event_loop(self) -> None:
         while not self.controller.stopping.is_set():
@@ -49,6 +55,9 @@ class BackgroundApp:
 
     def show_ui(self) -> None:
         with self.ui_lock:
+            if self.headless:
+                self.headless = False
+                self.controller.start_workers()
             process = self.ui_process
             if process and process.is_alive():
                 activate_ui_window()
@@ -75,6 +84,7 @@ class BackgroundApp:
 
     def stop(self) -> None:
         self.controller.stopping.set()
+        self.controller.local_agent.close()
         self.controller.refresh_wakeup.set()
         self.rpc_server.stop()
         if self.controller.tray:
@@ -244,6 +254,9 @@ class UiController(AppController):
 
 
 class RemoteWebApi(WebApi):
+    def agent_tools(self, action: str = "status"):
+        return self._remote("agent_tools", action)
+
     def __init__(self, controller: UiController, rpc_client: ControllerRpcClient) -> None:
         super().__init__(controller)
         self._rpc_client = rpc_client
@@ -421,6 +434,10 @@ def run_ui_process(rpc_address: str, rpc_authkey: bytes) -> None:
 
 
 def main() -> None:
+    if "--install-agent" in sys.argv:
+        from .agent_tools.server import install
+        install(app_data_dir() / "agent")
+        return
     platform_module.startup_trace = StartupTrace(app_data_dir() / "startup.log")
     trace_startup(
         "python_ready",
@@ -431,7 +448,7 @@ def main() -> None:
     if mutex_handle is None:
         trace_startup("existing_instance_activated")
         return
-    background_app = BackgroundApp(StaticAssetCache())
+    background_app = BackgroundApp(StaticAssetCache(), headless="--agent-server" in sys.argv)
     try:
         background_app.start()
         background_app.controller.stopping.wait()

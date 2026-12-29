@@ -23,6 +23,7 @@ class AppController(WindowStateMixin, ImageFilesMixin, WorkersWindowMixin, Updat
         asset_cache: StaticAssetCache | None = None,
         ui_show_callback: Any = None,
         ui_hide_callback: Any = None,
+        import_environment: bool = True,
     ) -> None:
         trace_startup("controller_init_started")
         self.asset_cache = asset_cache or StaticAssetCache()
@@ -32,7 +33,8 @@ class AppController(WindowStateMixin, ImageFilesMixin, WorkersWindowMixin, Updat
         self.client = EasyClinClient()
         self.image_generator = ImageGenerationService()
         self.web_search = WebSearchService()
-        self.store.import_environment_key()
+        if import_environment:
+            self.store.import_environment_key()
         self.window: webview.Window | None = None
         self.tray: Any = None
         self.ui_show_callback = ui_show_callback
@@ -62,6 +64,7 @@ class AppController(WindowStateMixin, ImageFilesMixin, WorkersWindowMixin, Updat
         self.active_image_sets: set[str] = set()
         self.image_session_activity_lock = threading.Lock()
         self.active_image_sessions: set[str] = set()
+        self._image_session_owners = {}
         self.image_task_lock = threading.Lock()
         self.image_tasks: dict[str, ImageTaskContext] = {}
         full_release_notes = bundled_changelog()
@@ -84,3 +87,8 @@ class AppController(WindowStateMixin, ImageFilesMixin, WorkersWindowMixin, Updat
         self.next_refresh_at = time.time() + self.foreground_interval
         self.icon_png = resource_path("resources/api_tools_icon.png")
         trace_startup("controller_init_finished")
+
+    def agent_tools(self, action: str = "status") -> dict[str, Any]:
+        if not hasattr(self, "local_agent"):
+            return {"ok": False, "error": "本机接口尚未初始化"}
+        return self.local_agent.settings(action)

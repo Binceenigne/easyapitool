@@ -22,6 +22,11 @@ if (-not $Npm) {
 
 Push-Location $ProjectRoot
 try {
+    $AgentDir = Join-Path $ProjectRoot 'build\agent'
+    New-Item -ItemType Directory -Path $AgentDir -Force | Out-Null
+    & go build -C tools/mirra -trimpath -ldflags '-s -w' -o (Join-Path $AgentDir 'mirra.exe') .
+    if ($LASTEXITCODE -ne 0) { throw 'Mirra CLI build failed.' }
+
     $SassCommand = Join-Path $ProjectRoot 'node_modules\.bin\sass.cmd'
     if (-not (Test-Path $SassCommand)) {
         & $Npm.Source ci --no-audit --no-fund

@@ -1,5 +1,7 @@
 # API_TOOLS
 
+Windows 版的本机 AI 接口可在设置中启用。配套 [Mirra Skill](skills/mirra/SKILL.md) 包含 CLI、任务工作区与 HTTP 接口的完整说明。每次运行会将配套工具安装到当前用户的 `%LOCALAPPDATA%\API_TOOLS\agent`，无需修改 PATH。开发构建另需 Go 1.22 或更高版本。
+
 Windows API 密钥额度监控工具。桌面壳使用 Python 3.12、pywebview（Edge WebView2）、SQLite、系统托盘和 Windows 通知。
 
 当前 `imagen` 分支在主监控器之外额外提供图片生成功能；`main` 分支仅维护额度监控器。前端源码位于 `frontend`，按页面、SCSS partial 和经典 JavaScript 模块组织。后端源码位于 `backend`，按平台能力、服务、控制器职责、Web API 和运行时拆分；根目录 `app.py` 与 `image_editor.py` 仅保留兼容入口。

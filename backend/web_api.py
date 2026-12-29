@@ -10,6 +10,9 @@ class WebApi:
     def get_state(self) -> dict[str, Any]:
         return self._controller.get_state()
 
+    def agent_tools(self, action: str = "status") -> dict[str, Any]:
+        return self._controller.agent_tools(action)
+
     def initialize_assets(self, retry: Any = False) -> dict[str, Any]:
         return self._controller.initialize_assets(retry)
 

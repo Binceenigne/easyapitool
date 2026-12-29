@@ -4762,6 +4762,7 @@ class ControllerTests(unittest.TestCase):
             public_names,
             {
                 "add_key",
+                "agent_tools",
                 "append_image_stream_debug",
                 "benchmark_run",
                 "cancel_image_generation",
@@ -4782,6 +4783,7 @@ class ControllerTests(unittest.TestCase):
                 "ignore_update_version",
                 "import_reference_image",
                 "load_generated_image",
+                "load_pbr_sample",
                 "list_image_sets",
                 "native_drag",
                 "open_benchmark",
@@ -4795,6 +4797,7 @@ class ControllerTests(unittest.TestCase):
                 "restart_update",
                 "resolve_close_action",
                 "save_edited_image",
+                "save_pbr_export",
                 "set_always_on_top",
                 "set_window_size",
                 "set_window_background",
@@ -4808,6 +4811,7 @@ class ControllerTests(unittest.TestCase):
         self.assertNotIn("store", public_names)
         self.assertNotIn("window", public_names)
         self.assertIn("open_generated_pictures", app.RPC_METHODS)
+        self.assertIn("agent_tools", app.RPC_METHODS)
         self.assertIn("append_image_stream_debug", app.RPC_METHODS)
         self.assertIn("benchmark_run", app.RPC_METHODS)
         self.assertIn("cancel_image_generation", app.RPC_METHODS)

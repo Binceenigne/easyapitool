@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DJYX_APITOOL</title>
-    <link rel="stylesheet" href="styles/app.css?v=47">
+    <link rel="stylesheet" href="styles/app.css?v=48">
     <link rel="stylesheet" href="styles/visual-skills.css?v=10">
     <link rel="stylesheet" href="styles/pbr.css?v=5">
     <link rel="stylesheet" href="styles/legacy.css?v=1" media="not all" data-legacy-styles-disabled>
@@ -665,6 +665,19 @@
                     <span id="apiEndpointUnlockedHint" class="settings-help" hidden>添加新密钥时可为它指定 HTTPS API 地址。</span>
                     <button type="button" id="openMirraDevTools" onclick="requestDevTools()" hidden>打开开发者工具</button>
                 </div>
+                <div class="settings-group settings-agent" id="agentAccess" hidden>
+                    <div class="agent-access-row">
+                        <label for="agentPrompt">本机 AI 接口</label>
+                        <span id="agentStatus" role="status"></span>
+                        <button type="button" id="agentToggle" aria-pressed="false" onclick="toggleAgentAccess()">开启</button>
+                    </div>
+                    <div class="agent-access-row">
+                        <textarea id="agentPrompt" rows="2" readonly spellcheck="false" aria-label="获取 Mirra Skill 的提示词"></textarea>
+                        <button type="button" id="agentCopy" onclick="copyImagePrompt(document.getElementById('agentPrompt').value, '提示词')">
+                            <i data-lucide="copy" class="icon-11" aria-hidden="true"></i>复制给 AI
+                        </button>
+                    </div>
+                </div>
                 <!-- 1. 独立主题设置 -->
                 <div class="settings-group settings-theme">
                     <label>界面色彩主题 (THEME)</label>
@@ -975,7 +988,7 @@
     <script src="scripts/modules/05-image-events-sessions.js?v=13"></script>
     <script src="scripts/modules/06-backend-bridge.js?v=2"></script>
     <script src="scripts/modules/07-page-initializer.js?v=5"></script>
-    <script src="scripts/modules/08-window-settings-updates.js?v=4"></script>
+    <script src="scripts/modules/08-window-settings-updates.js?v=5"></script>
     <script src="scripts/modules/09-modals-input-refresh.js?v=1"></script>
     <script src="scripts/modules/10-dashboard-rendering.js?v=3"></script>
     <script src="scripts/modules/11-theme-bootstrap.js?v=1"></script>

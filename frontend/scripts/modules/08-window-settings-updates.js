@@ -322,10 +322,56 @@
             }
         }
 
+        let agentPollTimer, agentPollBusy = false, agentRevision = 0;
+        function toggleAgentAccess() {
+            const active = document.getElementById('agentToggle').getAttribute('aria-pressed') === 'true';
+            void syncAgentAccess(active ? 'disable' : 'enable');
+        }
+
+        async function syncAgentAccess(action = 'status') {
+            const api = window.pywebview?.api;
+            const group = document.getElementById('agentAccess');
+            if (!api?.agent_tools || !group || agentPollBusy) return;
+            clearTimeout(agentPollTimer);
+            agentPollBusy = true;
+            const toggle = document.getElementById('agentToggle');
+            let running = toggle.getAttribute('aria-pressed') === 'true';
+            if (action !== 'status') toggle.disabled = true;
+            try {
+                const state = await api.agent_tools(action);
+                if (!state?.ok) throw new Error(state?.error || '无法读取本机接口');
+                group.hidden = false;
+                running = state.running;
+                toggle.setAttribute('aria-pressed', String(running));
+                toggle.textContent = running ? '关闭' : '开启';
+                const status = document.getElementById('agentStatus');
+                status.classList.toggle('is-running', running);
+                status.textContent = state.error || (running
+                    ? `运行中 · 127.0.0.1:${state.port}` + (state.active ? ` · ${state.active} 批任务` : '')
+                    : '未开启');
+                const prompt = document.getElementById('agentPrompt');
+                if (prompt.value !== state.prompt) prompt.value = state.prompt;
+                document.getElementById('agentCopy').disabled = !state.installed;
+                if (running && state.revision !== agentRevision) {
+                    agentRevision = state.revision;
+                    void loadImageGenerationHistory();
+                } else if (!running) agentRevision = 0;
+            } catch (error) {
+                if (action !== 'status') showToast(error.message, 'error');
+            } finally {
+                toggle.disabled = false;
+                agentPollBusy = false;
+                if (running) agentPollTimer = setTimeout(syncAgentAccess, 4000);
+            }
+        }
+        window.addEventListener('pywebviewready', () => void syncAgentAccess(), { once: true });
+        if (window.pywebview?.api?.agent_tools) void syncAgentAccess();
+
         // 打开/关闭设置浮层
         function toggleSettingsPanel() {
             const panel = document.getElementById('settingsPanel');
             panel.classList.toggle('is-open');
+            if (panel.classList.contains('is-open')) void syncAgentAccess();
             devtoolsSequenceBuffer = '';
         }
 

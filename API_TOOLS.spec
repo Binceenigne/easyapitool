@@ -6,6 +6,8 @@ project_root = Path(SPECPATH)
 datas = [
     (str(project_root / 'frontend'), 'frontend'),
     (str(project_root / 'resources'), 'resources'),
+    (str(project_root / 'skills' / 'mirra'), 'skills/mirra'),
+    (str(project_root / 'build' / 'agent' / 'mirra.exe'), 'build/agent'),
     (str(project_root / 'CHANGELOG.md'), '.'),
     (str(project_root / 'mirra_agents' / 'model_limits.json'), 'mirra_agents'),
 ]

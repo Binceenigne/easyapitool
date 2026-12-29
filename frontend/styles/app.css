@@ -5822,6 +5822,79 @@ html.dark #avgMinVal {
   gap: 6px;
 }
 
+#agentAccess[hidden] {
+  display: none;
+}
+
+.settings-agent > .agent-access-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.agent-access-row label {
+  color: var(--text-soft);
+  font-size: var(--fs-9, 9px);
+  font-weight: 700;
+}
+
+.agent-access-row button {
+  flex: none;
+  min-width: 64px;
+}
+
+#agentStatus {
+  flex: 1;
+  color: var(--muted);
+  font-size: var(--fs-9, 9px);
+}
+
+#agentStatus::before {
+  content: "";
+  display: inline-block;
+  margin-right: 5px;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+#agentStatus.is-running {
+  color: var(--good);
+}
+
+#agentPrompt {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: calc(3.1em + 16px);
+  padding: 7px 9px;
+  background: var(--surface-soft);
+  color: var(--text-soft);
+  font: var(--fs-10, 10px)/1.55 var(--font-mono);
+  resize: none;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border-soft);
+  user-select: text;
+}
+
+#agentCopy {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: white;
+}
+
+@media (max-width: 580px) {
+  .settings-agent > .agent-access-row:last-child {
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  #agentPrompt {
+    flex-basis: 100%;
+    min-height: 66px;
+  }
+}
 .settings-theme > div,
 .settings-progress-mode > div,
 .refresh-cards {

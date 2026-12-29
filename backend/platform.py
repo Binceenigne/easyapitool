@@ -1013,6 +1013,7 @@ def trace_startup(stage: str, **details: Any) -> None:
 
 
 RPC_METHODS = {
+    "agent_tools",
     "add_key",
     "append_image_stream_debug",
     "benchmark_run",

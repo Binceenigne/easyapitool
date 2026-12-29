@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mirra 图片工具"
+  short_description: "批量生成和编辑图片，组合视觉风格，处理像素画与 PBR 贴图"
+  default_prompt: "使用 $mirra 连接本机客户端，核对任务计划，并按我的要求生成或处理图片。"
