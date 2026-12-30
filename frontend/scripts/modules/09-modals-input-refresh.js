@@ -7,6 +7,7 @@
             modal.classList.remove('is-closing');
             modal.classList.add('is-opening');
             requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (modal.hidden || !modal.classList.contains('is-opening')) return;
                 modal.classList.remove('is-opening');
                 modal.classList.add('is-open');
             }));
@@ -115,17 +116,45 @@
         }
 
         window.openCloseActionModal = function() {
-            openAnimatedModal(document.getElementById('closeActionModal'));
+            const modal = document.getElementById('closeActionModal');
+            if (!modal.hidden) return;
+            modal.__previousFocus = document.activeElement;
+            openAnimatedModal(modal);
             renderLucideIcons();
+            document.getElementById('closeActionCancel').focus({ preventScroll: true });
         };
 
-        async function resolveCloseAction(action) {
-            await closeAnimatedModal(document.getElementById('closeActionModal'));
-            await window.pywebview?.api?.resolve_close_action(action);
+        function cancelCloseAction() {
+            return resolveCloseAction(null);
         }
+
+        async function resolveCloseAction(action) {
+            const modal = document.getElementById('closeActionModal');
+            if (modal.hidden || modal.classList.contains('is-closing')) return;
+            await closeAnimatedModal(modal);
+            modal.__previousFocus?.focus({ preventScroll: true });
+            modal.__previousFocus = null;
+            if (action) await window.pywebview?.api?.resolve_close_action(action);
+        }
+
+        document.addEventListener('keydown', event => {
+            const modal = document.getElementById('closeActionModal');
+            if (modal.hidden) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                void cancelCloseAction();
+            } else if (event.key === 'Tab') {
+                const buttons = [...modal.querySelectorAll('button')];
+                const current = buttons.indexOf(document.activeElement);
+                event.preventDefault();
+                buttons[(current + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
+            }
+        }, true);
 
         function handleAppModalBackdrop(event) {
             if (event.target !== event.currentTarget) return;
+            if (event.currentTarget.id === 'closeActionModal') void cancelCloseAction();
             if (event.currentTarget.id === 'updateModal') closeUpdateModal();
         }
 

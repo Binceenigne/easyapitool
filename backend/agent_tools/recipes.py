@@ -105,9 +105,7 @@ def size_for(ratio, resolution, fixed=False):
     if resolution not in LONGEST_EDGES:
         raise ValueError("resolution 仅支持 sd / hd / uhd")
     if ratio == "auto":
-        if resolution == "sd":
-            return "auto"
-        ratio = "1:1"
+        return "auto"
     if fixed:
         sizes = {"1:1": "1024x1024", "3:2": "1536x1024", "2:3": "1024x1536"}
         if ratio not in sizes or resolution != "sd":

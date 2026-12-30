@@ -1787,7 +1787,8 @@ class StaticAssetCacheTests(unittest.TestCase):
         self.assertIn("keySwitcherStatusClass", page)
         self.assertIn(".key-switcher-status.is-error", stylesheet)
         self.assertIn("set_window_background(window.__pendingNativeTheme)", page)
-        self.assertIn("set_window_background(normalizedMode)", page)
+        self.assertIn("set_window_background?.(resolvedMode)", page)
+        self.assertIn("id=\"themeBtnSystem\"", page)
         self.assertIn("syncVisibleBackendState", page)
         self.assertIn("setInterval(syncVisibleBackendState, 5000)", page)
         self.assertIn('id="manualRefreshButton"', page)
@@ -4653,9 +4654,11 @@ class ControllerTests(unittest.TestCase):
         page = frontend_source()
 
         self.assertIn('id="backgroundUiMode"', page)
-        self.assertIn('value="delayed">5 分钟后进入低开销模式（默认）', page)
-        self.assertIn('value="active">始终保持活跃（启动更快）', page)
-        self.assertIn('value="low_power">立刻进入低消耗模式（内存占用更少）', page)
+        self.assertIn('id="trayModes" role="group"', page)
+        for mode in ("delayed", "active", "low_power"):
+            self.assertIn(f'<button type="button" value="{mode}">', page)
+        self.assertIn('renderWindowBehaviors()', page)
+        self.assertIn('id="closeActionCancel"', page)
         self.assertIn("window.appState.titleBarMode, backgroundUiMode", page)
 
     def test_update_modal_defaults_to_pending_notes_and_can_expand_full_history(self):

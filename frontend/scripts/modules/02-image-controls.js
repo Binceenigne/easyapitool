@@ -472,7 +472,7 @@
                 document.getElementById('imageComplexitySection').append(notice);
             }
             notice.hidden = !complexLocked;
-            notice.textContent = complexLocked ? reason : '';
+            notice.textContent = notice.hidden ? '' : reason;
         }
 
         function normalizeImageTierPreferences() {
@@ -944,44 +944,8 @@
             return supportsImageRatio(ratio, mode) ? ratio : 'auto';
         }
 
-        function smartImageAspectRatio(prompt = document.getElementById('imageEditPrompt').value) {
-            for (const [, width, height] of prompt.normalize('NFKC').matchAll(/(?<![\d:])(\d{1,2})\s*:\s*(\d{1,2})(?![\d:])/g)) {
-                const ratio = width + ':' + height;
-                if (Object.hasOwn(IMAGE_SIZE_PRESETS, ratio)) return ratio;
-            }
-            if (/方图|正方形(?:画面|构图)|\bsquare (?:format|composition|image)\b/i.test(prompt)) return '1:1';
-            if (/竖[图版屏幅]|纵向[构画]|\b(?:portrait|vertical) (?:format|orientation|composition|poster|image)\b/i.test(prompt)) return '9:16';
-            if (/横[图版屏幅]|宽屏|横向[构画]|\b(?:landscape|horizontal|wide) (?:format|orientation|composition|poster|image)\b/i.test(prompt)) return '16:9';
-
-            const previous = imageGenerationSetById(window.imageEditState.editSession?.setId)
-                ?.items.find(item => item.status === 'completed')?.result;
-            const reference = document.querySelector('#editImageList .image-edit-file > img');
-            const aspect = previous?.width && previous?.height
-                ? previous.width / previous.height
-                : reference?.naturalWidth / reference?.naturalHeight;
-            if (!Number.isFinite(aspect) || aspect <= 0) return '1:1';
-            let closest = '1:1';
-            let distance = Infinity;
-            for (const candidate of Object.keys(IMAGE_SIZE_PRESETS)) {
-                if (candidate === 'auto') continue;
-                const [width, height] = candidate.split(':').map(Number);
-                const difference = Math.abs(Math.log(width / height / aspect));
-                if (difference < distance) {
-                    closest = candidate;
-                    distance = difference;
-                }
-            }
-            return closest;
-        }
-
-        function imageRequestSize(ratio, resolution, mode = imageModelFeatures().sizeMode, prompt) {
-            if (ratio === 'auto') {
-                if (mode === 'flexible' && (resolution === 'hd' || resolution === 'uhd')) {
-                    ratio = smartImageAspectRatio(prompt);
-                } else if ((activeImageTier()?.maxResolution ?? 3840) < 3840) {
-                    ratio = '1:1';
-                }
-            }
+        function imageRequestSize(ratio, resolution, mode = imageModelFeatures().sizeMode) {
+            // Image chooses both dimensions in auto mode. Never infer a square from missing hints.
             if (ratio === 'auto') return 'auto';
             if (mode === 'fixed') return STANDARD_IMAGE_SIZES[ratio] || 'auto';
             if (mode !== 'flexible') return 'auto';
@@ -1020,7 +984,9 @@
         }
 
         function syncImageRatioOptions(mode, ratio) {
-            document.getElementById('imageResolutionSection').hidden = mode !== 'flexible';
+            const pixelGrid = Boolean(imageVisualSkills.pixelArtOptions());
+            document.getElementById('imageResolutionSection').hidden = mode !== 'flexible' || (ratio === 'auto' && !pixelGrid);
+            document.getElementById('imageResolutionLabel').textContent = pixelGrid && ratio === 'auto' ? '像素放大上限' : '分辨率';
             const group = document.getElementById('imageAspectRatioSection');
             group.hidden = mode === 'auto';
             group.classList.toggle('uses-standard-sizes', mode === 'fixed');
@@ -1092,10 +1058,9 @@
             const resolutionLabel = document.getElementById('imageResolutionLabel');
             const pixelGrid = imageVisualSkills.pixelArtOptions();
             resolutionLabel.dataset.imageTip = size === 'auto'
-                ? '标清的智能比例由模型决定尺寸。高清和超清根据提示词或参考图确定比例，并请求具体像素尺寸。'
+                ? '智能比例由模型自主决定宽高。选择固定比例后可指定分辨率。'
                 : (pixelGrid ? '预计源图 ' : '预计输出 ') + size.replace('x', ' × ') + (Math.max(...size.split('x').map(Number)) < IMAGE_RESOLUTIONS[resolution]
-                    ? ' 像素，已按模型的像素上限调整。' : ' 像素。分辨率越高通常用量越大。')
-                    + (ratio === 'auto' && resolution !== 'sd' ? ' 智能比例优先采用提示词指定的构图，其次参考续作和参考图，缺省为方图。' : '');
+                    ? ' 像素，已按模型的像素上限调整。' : ' 像素。分辨率越高通常用量越大。');
             if (pixelGrid) {
                 resolutionLabel.dataset.imageTip += ' 像素画按整倍数放大到所选边长以内，并同时保存原生网格。网格不明确时保留源图尺寸。';
             }
@@ -1106,8 +1071,8 @@
             const resolutionSummary = document.getElementById('imageGenerationResolutionSummary');
             resolutionSummary.textContent = { sd: '标清', hd: '高清', uhd: '超清' }[resolution];
             resolutionSummary.dataset.resolution = resolution;
-            resolutionSummary.hidden = mode !== 'flexible';
-            document.getElementById('imageGenerationResolutionDivider').hidden = mode !== 'flexible';
+            resolutionSummary.hidden = mode !== 'flexible' || (ratio === 'auto' && !pixelGrid);
+            document.getElementById('imageGenerationResolutionDivider').hidden = resolutionSummary.hidden;
             const buttonLabel = document.querySelector('#generateEditedImageButton span');
             if (buttonLabel && !window.imageEditState.busy) {
                 buttonLabel.textContent = imageVisualSkills.materialOptions() ? "生成 1 套" : `生成 ${window.imageEditState.imageCount} 张`;

@@ -35,7 +35,9 @@
             window.appState.rateLimitProgressMode = state.rateLimitProgressMode === 'used' ? 'used' : 'remaining';
             window.appState.appVersion = state.appVersion || window.appState.appVersion;
             window.appState.closeAction = state.closeAction || 'ask';
-            window.applyAlwaysOnTopState(state.alwaysOnTop === true);
+            if (typeof state.alwaysOnTop === 'boolean' && !document.getElementById('titlebarPinButton').disabled) {
+                window.applyAlwaysOnTopState(state.alwaysOnTop);
+            }
             window.appState.backgroundUiMode = ['delayed', 'active', 'low_power'].includes(state.backgroundUiMode)
                 ? state.backgroundUiMode
                 : 'delayed';
@@ -61,21 +63,18 @@
                 window.appState.activeKeyId = window.appState.keys[0]?.id || null;
             }
 
-            document.getElementById('thWarn').value = window.appState.thresholds.warn;
-            document.getElementById('thDanger').value = window.appState.thresholds.danger;
-            document.getElementById('thCritical').value = window.appState.thresholds.critical;
+            syncSettingNumber('thWarn', window.appState.thresholds.warn);
+            syncSettingNumber('thDanger', window.appState.thresholds.danger);
+            syncSettingNumber('thCritical', window.appState.thresholds.critical);
             updateRateLimitModeButtons();
-            document.getElementById('foregroundRefreshMinutes').value = Math.max(
-                1, Math.round(window.appState.refreshIntervals.foreground / 60)
-            );
-            document.getElementById('backgroundRefreshMinutes').value = Math.max(
-                5, Math.round(window.appState.refreshIntervals.background / 60)
-            );
+            syncSettingNumber('foregroundRefreshMinutes', Math.max(1, Math.round(window.appState.refreshIntervals.foreground / 60)));
+            syncSettingNumber('backgroundRefreshMinutes', Math.max(5, Math.round(window.appState.refreshIntervals.background / 60)));
             document.getElementById('closeAction').value = window.appState.closeAction;
             document.getElementById('backgroundUiMode').value = window.appState.backgroundUiMode;
             document.getElementById('startupEnabled').checked = window.appState.startupEnabled;
             applyTitleBarMode(window.appState.activeTitleBarMode);
             updateTitleBarModeControls();
+            renderWindowBehaviors();
             document.getElementById('settingsVersionValue').textContent = `v${window.appState.appVersion}`;
             window.applyUpdateState(window.appState.update);
             updateRefreshBadge();

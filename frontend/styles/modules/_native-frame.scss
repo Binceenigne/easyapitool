@@ -25,16 +25,21 @@
 .always-on-top-button:active { background: transparent !important; }
 .always-on-top-button [data-lucide],
 .always-on-top-button svg {
-    transition: color 0.12s ease, stroke 0.12s ease, fill 0.12s ease;
+    transform: rotate(35deg);
+    transition: transform .16s ease, color .12s ease, stroke .12s ease, fill .12s ease;
 }
 .always-on-top-button:hover [data-lucide],
-.always-on-top-button:hover svg,
+.always-on-top-button:hover svg {
+    color: var(--brand);
+    stroke: var(--brand);
+}
 .always-on-top-button.is-active [data-lucide],
 .always-on-top-button.is-active svg {
+    transform: rotate(0);
     color: var(--brand);
     stroke: var(--brand);
     fill: currentColor;
-    fill-opacity: 0.18;
+    fill-opacity: 0.94;
 }
 #keyToolbar .toolbar-pin-button { display: none; }
 

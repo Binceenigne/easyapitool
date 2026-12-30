@@ -241,6 +241,15 @@ class WorkersWindowMixin:
         try:
             import pystray
 
+            class TrayIcon(pystray.Icon):
+                def _on_notify(self, wparam, lparam):
+                    # pystray only handles WM_LBUTTONUP. Some Windows shells
+                    # forward the double click itself as the activation event.
+                    if lparam == 0x0203:  # WM_LBUTTONDBLCLK
+                        self()
+                        return
+                    return super()._on_notify(wparam, lparam)
+
             image = Image.open(self.icon_png).convert("RGBA")
             menu = pystray.Menu(
                 pystray.MenuItem("显示 DJYX_APITOOL", lambda _icon, _item: self.show_window(), default=True),
@@ -248,7 +257,7 @@ class WorkersWindowMixin:
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("退出", lambda _icon, _item: self.exit_app()),
             )
-            self.tray = pystray.Icon(APP_NAME, image, "DJYX_APITOOL", menu)
+            self.tray = TrayIcon(APP_NAME, image, "DJYX_APITOOL", menu)
             trace_startup("tray_init_finished")
             self.tray.run()
         except Exception as exc:

@@ -223,14 +223,16 @@ class LocalToolsTests(unittest.TestCase):
                 {"quality": "max"},
                 {"format": "webp"},
                 {"styles": ["pbr-material"]},
-                {"resolution": "hd"},
+                {"ratio": "16:9", "resolution": "hd"},
+                {"size": "2560x1440"},
                 {"refs": [str(self.sample)]},
                 {"background": "transparent"},
             ):
                 self.api("jobs", {**data, **extra}, 400)
             self.assertFalse(self.received)
-            job = self.api("jobs", data, 202)
+            job = self.api("jobs", {**data, "ratio": "auto", "resolution": "uhd"}, 202)
             result = self.wait(job["id"])
+            self.assertEqual(json.loads(self.received[0][1])["size"], "auto")
             self.assertEqual(self.received[0][2], "Bearer dummy-test-only")
             self.assertNotIn("dummy-test-only", json.dumps(result))
             self.assertEqual(

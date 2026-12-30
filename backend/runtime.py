@@ -28,6 +28,13 @@ class BackgroundApp:
         self.show_event_handle = kernel32.CreateEventW(None, False, False, SHOW_EVENT_NAME)
         if not self.show_event_handle:
             raise ctypes.WinError()
+        # A request stays pending across a UI shutdown until the window that
+        # actually owns the WebView has shown itself.
+        self.restore_name = rf"Local\Mirra_Restore_{uuid.uuid4().hex}"
+        self.restore_handle = kernel32.CreateEventW(None, True, False, self.restore_name)
+        if not self.restore_handle:
+            kernel32.CloseHandle(self.show_event_handle)
+            raise ctypes.WinError()
 
     def start(self) -> None:
         self.rpc_server.start()
@@ -47,28 +54,39 @@ class BackgroundApp:
 
     def _watch_ui_process(self, process: multiprocessing.Process) -> None:
         process.join()
+        reopen = False
         with self.ui_lock:
             if self.ui_process is process:
                 self.ui_process = None
-                self.hide_ui()
+                reopen = (not self.controller.stopping.is_set() and
+                          kernel32.WaitForSingleObject(self.restore_handle, 0) == WAIT_OBJECT_0)
+                if not reopen:
+                    self.hide_ui()
         trace_startup("ui_process_exited", exitCode=process.exitcode)
+        if reopen:
+            self.show_ui()
 
     def show_ui(self) -> None:
         with self.ui_lock:
+            if self.controller.stopping.is_set():
+                return
             if self.headless:
                 self.headless = False
                 self.controller.start_workers()
             process = self.ui_process
             if process and process.is_alive():
-                activate_ui_window()
                 self.controller.set_ui_visible(True)
+                user32.AllowSetForegroundWindow(process.pid)
+                kernel32.SetEvent(self.restore_handle)
                 return
+            kernel32.ResetEvent(self.restore_handle)
             process = multiprocessing.Process(
                 target=run_ui_process,
-                args=(self.rpc_address, self.rpc_authkey),
+                args=(self.rpc_address, self.rpc_authkey, self.restore_name),
                 name="API_TOOLS_UI",
             )
             process.start()
+            user32.AllowSetForegroundWindow(process.pid)
             self.ui_process = process
             self.controller.set_ui_visible(True)
             threading.Thread(
@@ -94,6 +112,9 @@ class BackgroundApp:
             if process and process.is_alive():
                 process.terminate()
                 process.join(timeout=3)
+            if self.restore_handle:
+                kernel32.CloseHandle(self.restore_handle)
+                self.restore_handle = None
         if self.show_event_handle:
             kernel32.CloseHandle(self.show_event_handle)
             self.show_event_handle = None
@@ -105,6 +126,39 @@ class UiController(AppController):
         self.rpc_client = rpc_client
         self.release_timer: threading.Timer | None = None
         self.benchmark_window: webview.Window | None = None
+
+    def listen_for_restore(self, name: str) -> None:
+        handle = kernel32.OpenEventW(SYNCHRONIZE | EVENT_MODIFY_STATE, False, name)
+        if not handle:
+            raise ctypes.WinError()
+        try:
+            while not self.stopping.is_set():
+                result = kernel32.WaitForSingleObject(handle, 500)
+                if result == WAIT_TIMEOUT:
+                    continue
+                if result != WAIT_OBJECT_0 or self.stopping.is_set():
+                    break
+                try:
+                    if self.release_timer:
+                        self.release_timer.cancel()
+                        self.release_timer = None
+                    # Window.show marshals Show + Activate onto the WinForms thread.
+                    # Using a title lookup here can find a different, hidden window.
+                    self.window.show()
+                    hwnd = self._window_handle()
+                    if user32.IsIconic(hwnd):
+                        user32.ShowWindow(hwnd, SW_RESTORE)
+                    user32.SetForegroundWindow(hwnd)
+                    self.visible = True
+                except Exception as exc:
+                    trace_startup("restore_window_failed", error=str(exc))
+                    if not self.stopping.is_set():
+                        self._destroy_ui()
+                    break
+                if not self.stopping.is_set():
+                    kernel32.ResetEvent(handle)
+        finally:
+            kernel32.CloseHandle(handle)
 
     def _destroy_ui(self) -> None:
         self.stopping.set()
@@ -120,13 +174,16 @@ class UiController(AppController):
             self._destroy_ui()
 
     def hide_window(self) -> None:
-        AppController.hide_window(self)
+        if self.release_timer:
+            self.release_timer.cancel()
+            self.release_timer = None
         try:
             state = self.rpc_client.call("notify_ui_hidden")
         except Exception:
             self._destroy_ui()
             return
         mode = normalize_background_ui_mode(state.get("backgroundUiMode"))
+        AppController.hide_window(self)
         if mode == "active":
             return
         if mode == "low_power":
@@ -223,24 +280,42 @@ class UiController(AppController):
 
     def set_always_on_top(self, enabled: Any) -> dict[str, Any]:
         clean = bool(enabled)
-        hwnd = self._window_handle()
-        if not hwnd:
-            return {"ok": False, "error": "应用窗口尚未就绪"}
-        insert_after = HWND_TOPMOST if clean else HWND_NOTOPMOST
-        applied = user32.SetWindowPos(
-            hwnd,
-            insert_after,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        )
-        if not applied:
-            return {"ok": False, "error": "无法修改窗口置顶状态"}
-        result = self.rpc_client.call("set_always_on_top", clean)
-        self.always_on_top = bool(result.get("alwaysOnTop"))
-        return {"ok": True, "alwaysOnTop": self.always_on_top}
+        native_form = getattr(self.window, "native", None)
+        previous = bool(getattr(self, "always_on_top", False))
+
+        def apply(value: bool) -> None:
+            if native_form is not None:
+                # The setter also updates WinForms.TopMost, so a later Show()
+                # cannot reapply the startup value over the user's choice.
+                if native_form.InvokeRequired:
+                    from System import Action
+                    native_form.Invoke(Action(lambda: setattr(self.window, "on_top", value)))
+                else:
+                    self.window.on_top = value
+                return
+            hwnd = self._window_handle()
+            if not hwnd or not user32.SetWindowPos(
+                hwnd, HWND_TOPMOST if value else HWND_NOTOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            ):
+                raise RuntimeError("无法修改窗口置顶状态")
+
+        try:
+            apply(clean)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+        try:
+            result = self.rpc_client.call("set_always_on_top", clean)
+            if not result.get("ok") or result.get("alwaysOnTop") is not clean:
+                raise RuntimeError(result.get("error") or "无法保存窗口置顶状态")
+        except Exception as exc:
+            try:
+                apply(previous)
+            except Exception:
+                trace_startup("pin_rollback_failed")
+            return {"ok": False, "error": str(exc)}
+        self.always_on_top = clean
+        return result
 
     def set_window_size(self, width: Any, height: Any) -> dict[str, Any]:
         result = self.rpc_client.call("set_window_size", width, height)
@@ -394,7 +469,7 @@ class RemoteWebApi(WebApi):
         return self._remote("report_startup", stage, navigation_ms)
 
 
-def run_ui_process(rpc_address: str, rpc_authkey: bytes) -> None:
+def run_ui_process(rpc_address: str, rpc_authkey: bytes, restore_name: str = "") -> None:
     rpc_client = ControllerRpcClient(rpc_address, rpc_authkey)
     asset_cache = StaticAssetCache()
     state = rpc_client.call("get_state")
@@ -430,6 +505,9 @@ def run_ui_process(rpc_address: str, rpc_authkey: bytes) -> None:
     if window is None:
         return
     controller.bind_window(window)
+    if restore_name:
+        threading.Thread(target=controller.listen_for_restore, args=(restore_name,),
+                         name="restore-window", daemon=True).start()
     webview.start(gui="edgechromium", icon=str(resource_path("resources/api_tools_icon.ico")))
 
 

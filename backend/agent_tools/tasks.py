@@ -295,7 +295,9 @@ def plan(controller, raw, provider, secret, *, dry=False):
             raise ValueError("当前档位不允许本次图片编辑或参考图数量")
         if task["search"] and not tier.get("webSearch"):
             raise ValueError("当前档位未开放搜索")
-        if LONGEST_EDGES.get(task["resolution"], 0) > int(tier.get("maxResolution", 3840)):
+        if (task["ratio"] != "auto" or "pixel-art" in recipe["choices"]) and (
+            LONGEST_EDGES.get(task["resolution"], 0) > int(tier.get("maxResolution", 3840))
+        ):
             raise ValueError("超出档位分辨率限制")
     size = size_for(task["ratio"], task["resolution"], model.startswith("gpt-image-1"))
     if "size" in task:

@@ -91,7 +91,7 @@ $job = & $m submit --file .\batch.json --key KEY_ID | ConvertFrom-Json
 | `op`、`name`、`prompt` | 操作、任务名、提示词。可用 `--op polish` 只润色，返回 `result.prompt` |
 | `keyId`、`model` | `--key` 指定本机 ID，`--model` 选择当前账号开放的模型 |
 | `refs`、`styles` | 参考图路径数组，最多 16 张，每张最多 50 MiB。风格数组接受 ID 或带 `choices` 的对象 |
-| `ratio`、`resolution` | 默认 auto 和 sd。支持 9:16、2:3、3:4、1:1、4:3、3:2、16:9、21:9。sd、hd、uhd 最长边目标分别为 1536、2560、3840，实际尺寸受模型与像素上限影响 |
+| `ratio`、`resolution` | 默认 `ratio=auto`，交给模型决定宽高。需要指定长边时选择 9:16、2:3、3:4、1:1、4:3、3:2、16:9 或 21:9。sd（默认）、hd、uhd 的长边目标为 1536、2560、3840，受模型与档位上限影响。像素画另用此档位决定本地放大上限 |
 | `size` | 可单独指定 `1536x1024` 等尺寸，勿同时设置比例或分辨率 |
 | `quality`、`complexity` | 质量默认 medium，按模型选择 low、medium、high、xhigh、max。复杂度可省略或用 low、medium、high |
 | `format`、`background`、`frames` | png、jpeg、webp、gif 或已开放的 svg。背景 auto、opaque、transparent。透明用 PNG 或 WebP。GIF 可选 4、9、12、16 帧 |

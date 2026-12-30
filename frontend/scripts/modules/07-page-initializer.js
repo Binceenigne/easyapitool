@@ -2,6 +2,9 @@
             if (window.__pageInitialized) return;
             window.__pageInitialized = true;
 
+            initPreferences();
+            updateTitleBarModeControls();
+            renderWindowBehaviors();
             restorePageZoom();
             runAuthAndInitialize();
             void loadImageGenerationHistory();
@@ -96,6 +99,12 @@
             document.addEventListener('keydown', event => {
                 handlePageZoomShortcut(event);
                 if (event.key === 'Escape') {
+                    if (isSettingsPanelOpen() && !document.querySelector('.app-modal:not([hidden])')) {
+                        event.preventDefault();
+                        if (!document.getElementById('apiEndpointUnlockForm').hidden) hideApiEndpointUnlock();
+                        else toggleSettingsPanel();
+                        return;
+                    }
                     imageVisualSkills.close();
                     closeKeySwitcher();
                     closeModelModal();

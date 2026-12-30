@@ -102,6 +102,9 @@
 .ignore-update-button { border: 0; background: transparent; color: var(--muted); font-size: 9px; text-decoration: underline; text-underline-offset: 2px; }
 .ignore-update-button:disabled { opacity: 0.35; text-decoration: none; }
 .close-action-panel { width: min(380px, calc(100% - 16px)); }
+.close-action-panel .app-modal-header p { margin-top: 3px; color: var(--text-soft); font-size: 11px; }
+#closeActionCancel:hover, .close-action-buttons button:hover { background: var(--surface-strong); color: var(--text); }
+.close-action-buttons button.danger-action:hover { color: var(--critical); background: rgba(244, 63, 94, .08); }
 .close-action-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; gap: 8px; }
 .close-action-buttons button { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px; gap: 6px; border: 1px solid var(--border); background: var(--surface); }
 .close-action-buttons .danger-action { border-color: rgba(244, 63, 94, 0.35); color: var(--critical); }

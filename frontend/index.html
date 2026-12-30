@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DJYX_APITOOL</title>
-    <link rel="stylesheet" href="styles/app.css?v=48">
-    <link rel="stylesheet" href="styles/visual-skills.css?v=10">
+    <link rel="stylesheet" href="styles/app.css?v=49">
+    <link rel="stylesheet" href="styles/visual-skills.css?v=11">
     <link rel="stylesheet" href="styles/pbr.css?v=5">
     <link rel="stylesheet" href="styles/legacy.css?v=1" media="not all" data-legacy-styles-disabled>
 </head>
@@ -73,7 +73,7 @@
                 <button onclick="deleteActiveKey()" class="toolbar-action-button" title="删除当前密钥">
                     <i data-lucide="trash-2" aria-hidden="true"></i>
                 </button>
-                <button onclick="toggleSettingsPanel()" class="toolbar-action-button" title="小工具设置">
+                <button type="button" id="settingsButton" onclick="toggleSettingsPanel()" class="toolbar-action-button" title="设置" aria-label="设置" aria-controls="settingsPanel" aria-expanded="false">
                     <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
                     <span class="toolbar-button-text">设置</span>
                 </button>
@@ -353,9 +353,15 @@
                             <button type="button" id="imageSkillBack" aria-label="返回风格库" data-image-tip="返回风格库" hidden><i data-lucide="arrow-left" aria-hidden="true"></i></button>
                             <h2 id="imageSkillTitle">视觉风格</h2>
                         </div>
+                        <div class="visual-skill-search">
+                            <i data-lucide="search" aria-hidden="true"></i>
+                            <input id="imageSkillSearch" role="combobox" aria-label="搜索全部风格和子选项" aria-expanded="false" aria-autocomplete="list" aria-controls="imageSkillResults" placeholder="搜索全部风格" autocomplete="off" spellcheck="false" enterkeyhint="search">
+                            <button type="button" id="imageSkillSearchClear" aria-label="清空搜索" hidden><i data-lucide="x" aria-hidden="true"></i></button>
+                        </div>
                         <button id="pbrLaunch" type="button" hidden aria-label="预览 PBR 示例" data-image-tip="打开打光台，预览示例或载入本地图。"><i data-lucide="box"></i></button>
                         <button type="button" id="imageSkillClose" aria-label="关闭风格面板" data-image-tip="关闭风格面板"><i data-lucide="x" aria-hidden="true"></i></button>
                     </header>
+                    <div id="imageSkillResults" class="visual-skill-results" role="listbox" aria-label="风格搜索结果" hidden></div>
                     <div id="imageSkillCategories" class="visual-skill-category-bar">
                         <div id="imageSkillTabs" class="visual-skill-tabs" role="tablist" aria-label="视觉风格分类">
                             <span class="visual-skill-tab-indicator" aria-hidden="true"></span>
@@ -644,182 +650,142 @@
             </div>
         </div>
 
-        <div id="settingsPanel">
-            <!-- 设置页顶部 -->
+        <div id="settingsPanel" role="region" aria-label="设置" inert>
             <div id="settingsHeader">
-                <span>小工具个性化设置</span>
-                <button onclick="toggleSettingsPanel()">
-                    <i data-lucide="arrow-left" class="icon-11" aria-hidden="true"></i><span>返回</span>
-                </button>
+                <button type="button" id="settingsBack" onclick="toggleSettingsPanel()"><i data-lucide="arrow-left" aria-hidden="true"></i>返回</button>
+                <h1>设置</h1>
+                <span id="prefSave" role="status"><i data-lucide="check" aria-hidden="true"></i><span>自动保存</span></span>
             </div>
-
-            <!-- 设置核心选项 -->
-            <div id="settingsContent">
-                <div class="settings-group settings-api-endpoint">
-                    <label for="apiEndpointUnlock">API 接口</label>
-                    <button type="button" id="revealApiEndpointUnlock" onclick="showApiEndpointUnlock()">解锁自定义地址</button>
-                    <form id="apiEndpointUnlockForm" onsubmit="submitApiEndpointUnlock(event)" hidden>
-                        <input id="apiEndpointUnlock" type="password" autocomplete="off" aria-label="开发者口令" required>
-                        <button type="submit">解锁</button>
-                    </form>
-                    <span id="apiEndpointUnlockedHint" class="settings-help" hidden>添加新密钥时可为它指定 HTTPS API 地址。</span>
-                    <button type="button" id="openMirraDevTools" onclick="requestDevTools()" hidden>打开开发者工具</button>
-                </div>
-                <div class="settings-group settings-agent" id="agentAccess" hidden>
-                    <div class="agent-access-row">
-                        <label for="agentPrompt">本机 AI 接口</label>
-                        <span id="agentStatus" role="status"></span>
-                        <button type="button" id="agentToggle" aria-pressed="false" onclick="toggleAgentAccess()">开启</button>
-                    </div>
-                    <div class="agent-access-row">
-                        <textarea id="agentPrompt" rows="2" readonly spellcheck="false" aria-label="获取 Mirra Skill 的提示词"></textarea>
-                        <button type="button" id="agentCopy" onclick="copyImagePrompt(document.getElementById('agentPrompt').value, '提示词')">
-                            <i data-lucide="copy" class="icon-11" aria-hidden="true"></i>复制给 AI
-                        </button>
-                    </div>
-                </div>
-                <!-- 1. 独立主题设置 -->
-                <div class="settings-group settings-theme">
-                    <label>界面色彩主题 (THEME)</label>
-                    <div>
-                        <button onclick="changeThemeMode('light')" id="themeBtnLight">
-                            <i data-lucide="sun" aria-hidden="true"></i> 浅色模式
-                        </button>
-                        <button onclick="changeThemeMode('dark')" id="themeBtnDark">
-                            <i data-lucide="moon" aria-hidden="true"></i> 深色模式
-                        </button>
-                    </div>
-                </div>
-
-                <div class="settings-group settings-progress-mode">
-                    <label>频率窗口进度逻辑 (RATE LIMIT DISPLAY)</label>
-                    <div role="group" aria-label="频率窗口进度逻辑">
-                        <button type="button" onclick="changeRateLimitProgressMode('remaining')" id="rateModeRemaining">
-                            <i data-lucide="battery-medium" aria-hidden="true"></i> 血条 · 剩余
-                        </button>
-                        <button type="button" onclick="changeRateLimitProgressMode('used')" id="rateModeUsed">
-                            <i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i> 用量 · 已用
-                        </button>
-                    </div>
-                    <span class="settings-help">仅改变 5h / 1d / 7d 的填充方向；预警颜色始终由实际可用余量决定。</span>
-                </div>
-
-                <!-- 2. 三段提示预警阈值 -->
-                <div class="settings-group settings-thresholds">
-                    <label>余量警报限额阈值 (TRIGGER ALERT)</label>
-                    <div>
-                        <div>
-                            <span>一级预警 (黄色)</span>
-                            <div>
-                                <input type="number" id="thWarn" onchange="updateThresholds()" value="50">
-                                <span>%</span>
+            <div id="settingsBody">
+                <nav id="prefTabs" role="tablist" aria-label="设置分类">
+                    <button type="button" role="tab" id="pref-tab-general" aria-controls="pref-general" aria-selected="true" tabindex="0"><i data-lucide="panels-top-left" aria-hidden="true"></i>外观与窗口</button>
+                    <button type="button" role="tab" id="pref-tab-usage" aria-controls="pref-usage" aria-selected="false" tabindex="-1"><i data-lucide="chart-no-axes-column" aria-hidden="true"></i>用量与刷新</button>
+                    <button type="button" role="tab" id="pref-tab-access" aria-controls="pref-access" aria-selected="false" tabindex="-1"><i data-lucide="cable" aria-hidden="true"></i>AI 与接口</button>
+                    <button type="button" role="tab" id="pref-tab-about" aria-controls="pref-about" aria-selected="false" tabindex="-1"><i data-lucide="circle-arrow-up" aria-hidden="true"></i>关于与更新</button>
+                </nav>
+                <div id="settingsContent">
+                    <section id="pref-general" class="pref-page" role="tabpanel" aria-labelledby="pref-tab-general">
+                        <h2>界面主题</h2>
+                        <div class="pref-themes" role="group" aria-label="界面主题">
+                            <button type="button" id="themeBtnLight" onclick="changeThemeMode('light')">
+                                <span class="pref-sample" aria-hidden="true"><span></span></span>
+                                <span class="pref-caption"><i data-lucide="sun" aria-hidden="true"></i>浅色<i data-lucide="check" aria-hidden="true"></i></span>
+                            </button>
+                            <button type="button" id="themeBtnDark" onclick="changeThemeMode('dark')">
+                                <span class="pref-sample" aria-hidden="true"><span></span></span>
+                                <span class="pref-caption"><i data-lucide="moon" aria-hidden="true"></i>深色<i data-lucide="check" aria-hidden="true"></i></span>
+                            </button>
+                            <button type="button" id="themeBtnSystem" onclick="changeThemeMode('system')">
+                                <span class="pref-sample" aria-hidden="true"><span></span></span>
+                                <span class="pref-caption"><i data-lucide="monitor" aria-hidden="true"></i>跟随系统<i data-lucide="check" aria-hidden="true"></i></span>
+                            </button>
+                        </div>
+                        <div class="pref-row settings-title-bar">
+                            <div><h3>标题栏</h3><p id="titleBarHint">显示应用名和窗口按钮</p></div>
+                            <div class="pref-segments" id="titleBarModes" role="group" aria-label="标题栏">
+                                <button type="button" onclick="changeTitleBarMode('default')" id="titleBarDefault"><i data-lucide="panel-top" aria-hidden="true"></i>默认</button>
+                                <button type="button" onclick="changeTitleBarMode('minimal')" id="titleBarMinimal"><i data-lucide="minus" aria-hidden="true"></i>极简</button>
+                                <button type="button" onclick="changeTitleBarMode('original')" id="titleBarOriginal"><i data-lucide="app-window" aria-hidden="true"></i>原生</button>
                             </div>
                         </div>
-                        <div>
-                            <span>二级预警 (橙色)</span>
-                            <div>
-                                <input type="number" id="thDanger" onchange="updateThresholds()" value="25">
-                                <span>%</span>
+                        <div id="titleBarRestartRow" class="settings-title-bar" hidden>
+                            <span>重启后切换标题栏</span>
+                            <button type="button" onclick="restartApp()" id="restartAppButton"><i data-lucide="rotate-cw" aria-hidden="true"></i>立即重启</button>
+                        </div>
+                        <div class="settings-app-behavior">
+                            <h2>启动与关闭</h2>
+                            <div class="pref-row">
+                                <div><h3>点击关闭按钮时</h3><p id="closeActionHint">询问是否退出或最小化到托盘</p></div>
+                                <div class="pref-segments" id="closeActions" role="group" aria-label="点击关闭按钮时">
+                                    <input id="closeAction" type="hidden" value="ask">
+                                    <button type="button" value="ask">每次询问</button>
+                                    <button type="button" value="tray">移到托盘</button>
+                                    <button type="button" value="exit">退出应用</button>
+                                </div>
+                            </div>
+                            <div class="pref-row" id="trayBehavior">
+                                <div><h3>托盘运行模式</h3><p id="backgroundUiHint">5 分钟后释放界面内存</p></div>
+                                <div class="pref-segments" id="trayModes" role="group" aria-label="托盘运行模式">
+                                    <input id="backgroundUiMode" type="hidden" value="delayed">
+                                    <button type="button" value="delayed">均衡</button>
+                                    <button type="button" value="active">快速唤回</button>
+                                    <button type="button" value="low_power">省内存</button>
+                                </div>
+                            </div>
+                            <label class="pref-row pref-inline pref-startup">
+                                <span>随 Windows 启动</span>
+                                <input type="checkbox" role="switch" id="startupEnabled" onchange="updateAppPreferences()">
+                            </label>
+                        </div>
+                    </section>
+                    <section id="pref-usage" class="pref-page" role="tabpanel" aria-labelledby="pref-tab-usage" hidden>
+                        <h2>用量显示</h2>
+                        <div class="pref-row">
+                            <div><h3>额度进度条</h3><p id="rateModeHint">显示各周期的剩余额度</p></div>
+                            <div id="rateModes" class="pref-segments" role="group" aria-label="额度进度条">
+                                <button type="button" onclick="changeRateLimitProgressMode('remaining')" id="rateModeRemaining"><i data-lucide="battery-medium" aria-hidden="true"></i>剩余额度</button>
+                                <button type="button" onclick="changeRateLimitProgressMode('used')" id="rateModeUsed"><i data-lucide="chart-no-axes-column-increasing" aria-hidden="true"></i>已用额度</button>
                             </div>
                         </div>
-                        <div>
-                            <span>极端预警 (红/闪)</span>
-                            <div>
-                                <input type="number" id="thCritical" onchange="updateThresholds()" value="10">
-                                <span>%</span>
+                        <div class="pref-row">
+                            <div><h3>余量预警</h3><p>剩余比例低于设定值时，进度条变色提醒</p></div>
+                            <div class="pref-amounts">
+                                <label><span style="--level:var(--warn)">提醒</span><span class="pref-number"><input id="thWarn" type="number" inputmode="decimal" min="0" max="100" step="any" onchange="updateThresholds()" value="50">%</span></label>
+                                <label><span style="--level:var(--danger)">警告</span><span class="pref-number"><input id="thDanger" type="number" inputmode="decimal" min="0" max="100" step="any" onchange="updateThresholds()" value="25">%</span></label>
+                                <label><span style="--level:var(--critical)">紧急</span><span class="pref-number"><input id="thCritical" type="number" inputmode="decimal" min="0" max="100" step="any" onchange="updateThresholds()" value="10">%</span></label>
                             </div>
                         </div>
-                    </div>
-                    <span class="settings-help">当剩余比例小于阈值时，进度条自动切换为黄色、橙色或红色闪烁预警。</span>
-                </div>
-
-                <!-- 3. 自定义自动刷新速度 -->
-                <div class="settings-group settings-refresh">
-                    <label>自适应后台刷新机制 (AUTO REFRESH)</label>
-                    <div class="refresh-cards">
-                        <div>
-                            <span>前台活跃模式</span>
-                            <div>
-                                <span>每</span>
-                                <input type="number" id="foregroundRefreshMinutes" min="1" step="1" value="1" onchange="updateRefreshIntervals()">
-                                <span>分钟</span>
+                        <h2>自动刷新</h2>
+                        <div class="pref-row">
+                            <div><h3>检查用量的间隔</h3><p>前台最短 1 分钟，后台最短 5 分钟</p></div>
+                            <div class="pref-amounts">
+                                <label><span>前台</span><span class="pref-number"><input type="number" id="foregroundRefreshMinutes" min="1" step="1" value="1" onchange="updateRefreshIntervals()">分钟</span></label>
+                                <label><span>后台</span><span class="pref-number"><input type="number" id="backgroundRefreshMinutes" min="5" step="1" value="5" onchange="updateRefreshIntervals()">分钟</span></label>
                             </div>
                         </div>
-                        <div>
-                            <span>后台闲置模式</span>
-                            <div>
-                                <span>每</span>
-                                <input type="number" id="backgroundRefreshMinutes" min="5" step="1" value="5" onchange="updateRefreshIntervals()">
-                                <span>分钟</span>
+                        <div class="pref-refresh-meta"><span id="tabStatusBadge" class="refresh-state is-foreground">前台监控中</span><span>下次刷新 <b id="refreshTimerVal">60s</b></span></div>
+                    </section>
+                    <section id="pref-access" class="pref-page" role="tabpanel" aria-labelledby="pref-tab-access" hidden>
+                        <div id="agentAccess" hidden>
+                            <h2>本机 AI 接口</h2>
+                            <div class="pref-row pref-inline">
+                                <div><h3>允许 AI 工具调用 Mirra</h3><p id="agentStatus" role="status"></p></div>
+                                <button type="button" id="agentToggle" aria-pressed="false" onclick="toggleAgentAccess()">开启</button>
                             </div>
+                            <div class="pref-row pref-inline pref-copy">
+                                <div><h3>接入提示词</h3><p>发给 Codex 等工具，获取 Mirra Skill 和使用说明</p></div>
+                                <button type="button" id="agentCopy" class="pref-primary" onclick="copyImagePrompt(document.getElementById('agentPrompt').value, '提示词')"><i data-lucide="copy" aria-hidden="true"></i>复制给 AI</button>
+                            </div>
+                            <textarea id="agentPrompt" rows="3" readonly spellcheck="false" aria-label="获取 Mirra Skill 的提示词"></textarea>
                         </div>
-                    </div>
-                    <span class="settings-help">允许延长周期；前台不得短于 1 分钟，后台不得短于 5 分钟。</span>
-                    <div>
-                        <span>下一次检测预计在：<span id="refreshTimerVal">60s</span> 后</span>
-                        <span id="tabStatusBadge" class="refresh-state is-foreground">前台监控中</span>
-                    </div>
+                        <h2>API 地址</h2>
+                        <div class="settings-api-endpoint">
+                            <div class="pref-row pref-inline">
+                                <div><h3>自定义接口</h3><p id="apiEndpointLockedHint">默认通过 Mirra 网关发起请求</p>
+                                    <p id="apiEndpointUnlockedHint" hidden>已解锁，添加密钥时可指定 HTTPS 地址</p></div>
+                                <button type="button" id="revealApiEndpointUnlock" onclick="showApiEndpointUnlock()"><i data-lucide="lock-keyhole" aria-hidden="true"></i>解锁</button>
+                                <button type="button" id="openMirraDevTools" onclick="requestDevTools()" hidden>开发者工具</button>
+                            </div>
+                            <form id="apiEndpointUnlockForm" onsubmit="submitApiEndpointUnlock(event)" hidden>
+                                <input id="apiEndpointUnlock" type="password" autocomplete="off" placeholder="输入开发者口令" aria-label="开发者口令" required>
+                                <button type="submit" class="pref-primary">确认</button>
+                                <button type="button" onclick="hideApiEndpointUnlock()">取消</button>
+                            </form>
+                        </div>
+                    </section>
+                    <section id="pref-about" class="pref-page" role="tabpanel" aria-labelledby="pref-tab-about" hidden>
+                        <h2>应用版本</h2>
+                        <div class="pref-row pref-inline pref-version">
+                            <img src="assets/title_logo.png" alt="">
+                            <div><h3>Mirra <span id="settingsVersionValue">v—</span></h3><p id="prefUpdateMessage" role="status">尚未检查更新</p></div>
+                            <button type="button" class="pref-primary" onclick="checkForUpdates()" id="checkUpdateButton"><i data-lucide="refresh-cw" aria-hidden="true"></i>检查更新</button>
+                        </div>
+                        <div id="prefNotes" hidden>
+                            <h2>更新日志</h2>
+                            <div id="prefNotesText" class="markdown-content"></div>
+                        </div>
+                    </section>
                 </div>
-
-                <div class="settings-group settings-title-bar">
-                    <label>标题栏样式 (TITLE BAR)</label>
-                    <div role="group" aria-label="标题栏样式">
-                        <button type="button" onclick="changeTitleBarMode('default')" id="titleBarDefault">
-                            <i data-lucide="panel-top" aria-hidden="true"></i> 默认
-                        </button>
-                        <button type="button" onclick="changeTitleBarMode('minimal')" id="titleBarMinimal">
-                            <i data-lucide="minus" aria-hidden="true"></i> 极简
-                        </button>
-                        <button type="button" onclick="changeTitleBarMode('original')" id="titleBarOriginal">
-                            <i data-lucide="app-window" aria-hidden="true"></i> 原生
-                        </button>
-                    </div>
-                    <span class="settings-help">默认使用完整自绘标题栏；极简将密钥操作收纳到缩小约 33% 的标题栏；原生使用 Windows 标题栏。</span>
-                    <div id="titleBarRestartRow" hidden>
-                        <span>标题栏将在重启后切换</span>
-                        <button type="button" onclick="restartApp()" id="restartAppButton">
-                            <i data-lucide="rotate-cw" aria-hidden="true"></i> 重启应用
-                        </button>
-                    </div>
-                </div>
-
-                <div class="settings-group settings-app-behavior">
-                    <label>应用行为 (APP BEHAVIOR)</label>
-                    <div class="settings-fields">
-                        <label>
-                            <span>点击关闭按钮时</span>
-                            <select id="closeAction" onchange="updateAppPreferences()">
-                                <option value="ask">每次询问</option>
-                                <option value="tray">最小化到托盘</option>
-                                <option value="exit">关闭应用</option>
-                            </select>
-                        </label>
-                        <label>
-                            <span>后台运行时</span>
-                            <select id="backgroundUiMode" onchange="updateAppPreferences()">
-                                <option value="delayed">5 分钟后进入低开销模式（默认）</option>
-                                <option value="active">始终保持活跃（启动更快）</option>
-                                <option value="low_power">立刻进入低消耗模式（内存占用更少）</option>
-                            </select>
-                        </label>
-                    </div>
-                    <label class="settings-toggle">
-                        <input type="checkbox" id="startupEnabled" onchange="updateAppPreferences()">
-                        <span>随 Windows 开机自动启动</span>
-                    </label>
-                </div>
-
-                <div class="settings-group settings-update">
-                    <label>应用更新 (APPLICATION UPDATE)</label>
-                    <button type="button" onclick="checkForUpdates()" id="checkUpdateButton">
-                        <i data-lucide="refresh-cw" aria-hidden="true"></i> 检查更新
-                    </button>
-                </div>
-            </div>
-
-            <div id="settingsFooter">
-                <i data-lucide="info" class="icon-11 color-brand" aria-hidden="true"></i>
-                <span>设置会自动保存 · <span id="settingsVersionValue">v—</span></span>
             </div>
         </div>
 
@@ -948,9 +914,12 @@
                         <i data-lucide="power" class="icon-14 color-brand" aria-hidden="true"></i>
                         <div>
                             <h2 id="closeActionModalTitle">关闭 DJYX_APITOOL</h2>
-                            <p>选择本次关闭按钮的操作</p>
+                            <p>最小化后，双击托盘图标即可返回。</p>
                         </div>
                     </div>
+                    <button id="closeActionCancel" type="button" onclick="cancelCloseAction()" aria-label="取消关闭" title="取消关闭 (Esc)">
+                        <i data-lucide="x" class="icon-14" aria-hidden="true"></i>
+                    </button>
                 </div>
                 <div class="close-action-buttons">
                     <button type="button" onclick="resolveCloseAction('tray')">
@@ -959,7 +928,7 @@
                     </button>
                     <button type="button" class="danger-action" onclick="resolveCloseAction('exit')">
                         <i data-lucide="power" aria-hidden="true"></i>
-                        <span>关闭应用</span>
+                        <span>退出应用</span>
                     </button>
                 </div>
             </div>
@@ -982,21 +951,21 @@
     <script src="vendor/lucide/lucide.min.js"></script>
     <script src="scripts/modules/00-core-ui.js?v=2"></script>
     <script src="scripts/modules/01-app-state.js?v=5"></script>
-    <script src="scripts/modules/02-image-controls.js?v=18"></script>
+    <script src="scripts/modules/02-image-controls.js?v=19"></script>
     <script src="scripts/modules/03-image-reasoning.js?v=8"></script>
     <script src="scripts/modules/04-image-stream-rendering.js?v=6"></script>
-    <script src="scripts/modules/05-image-events-sessions.js?v=13"></script>
-    <script src="scripts/modules/06-backend-bridge.js?v=2"></script>
-    <script src="scripts/modules/07-page-initializer.js?v=5"></script>
-    <script src="scripts/modules/08-window-settings-updates.js?v=5"></script>
-    <script src="scripts/modules/09-modals-input-refresh.js?v=1"></script>
+    <script src="scripts/modules/05-image-events-sessions.js?v=14"></script>
+    <script src="scripts/modules/06-backend-bridge.js?v=3"></script>
+    <script src="scripts/modules/07-page-initializer.js?v=6"></script>
+    <script src="scripts/modules/08-window-settings-updates.js?v=6"></script>
+    <script src="scripts/modules/09-modals-input-refresh.js?v=2"></script>
     <script src="scripts/modules/10-dashboard-rendering.js?v=3"></script>
-    <script src="scripts/modules/11-theme-bootstrap.js?v=1"></script>
+    <script src="scripts/modules/11-theme-bootstrap.js?v=2"></script>
     <script src="scripts/visual-skill-catalog.js?v=17"></script>
     <script src="scripts/pbr-renderer.js?v=5"></script>
-    <script src="scripts/pbr-workflow.js?v=6"></script>
+    <script src="scripts/pbr-workflow.js?v=7"></script>
     <script src="scripts/pbr-studio.js?v=7"></script>
-    <script src="scripts/visual-skills.js?v=14"></script>
+    <script src="scripts/visual-skills.js?v=15"></script>
     <script src="scripts/modules/12-bootstrap.js?v=1"></script>
 
 

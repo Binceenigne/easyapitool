@@ -236,6 +236,7 @@
         function showApiEndpointUnlock() {
             const form = document.getElementById('apiEndpointUnlockForm');
             form.hidden = false;
+            document.getElementById('revealApiEndpointUnlock').hidden = true;
             document.getElementById('apiEndpointUnlock').focus();
         }
 
@@ -245,6 +246,7 @@
             document.getElementById('apiEndpointUnlockForm').hidden = true;
             document.getElementById('revealApiEndpointUnlock').hidden = true;
             document.getElementById('apiEndpointUnlockedHint').hidden = false;
+            document.getElementById('apiEndpointLockedHint').hidden = true;
             document.getElementById('openMirraDevTools')?.removeAttribute('hidden');
             document.getElementById('keyEndpointGroup').hidden = false;
             document.getElementById('keyEndpointUrl').disabled = false;
@@ -367,40 +369,144 @@
         window.addEventListener('pywebviewready', () => void syncAgentAccess(), { once: true });
         if (window.pywebview?.api?.agent_tools) void syncAgentAccess();
 
-        // 打开/关闭设置浮层
+        const prefTabs = [...document.querySelectorAll('#prefTabs [role="tab"]')];
+        let prefSaveTimer;
+
+        function markPreferenceSaved() {
+            const value = document.querySelector('#prefSave span');
+            value.textContent = '已保存';
+            clearTimeout(prefSaveTimer);
+            prefSaveTimer = setTimeout(() => { value.textContent = '自动保存'; }, 1600);
+        }
+
+        function selectSettingsTab(tab, focus = false) {
+            if (!tab) return;
+            for (const button of prefTabs) {
+                const selected = tab === button;
+                button.setAttribute('aria-selected', String(selected));
+                button.tabIndex = selected ? 0 : -1;
+                document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
+            }
+            if (focus) tab.focus({ preventScroll: true });
+            tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+            document.getElementById('settingsContent').scrollTop = 0;
+            if (!document.getElementById('apiEndpointUnlockForm').hidden) hideApiEndpointUnlock();
+            if (tab.id === 'pref-tab-access' && typeof syncAgentAccess === 'function') void syncAgentAccess();
+            try { localStorage.setItem('mirra.settings.page', tab.id); } catch {}
+        }
+
+        function initPreferences() {
+            const container = document.getElementById('prefTabs');
+            prefTabs.forEach((tab, index) => {
+                tab.addEventListener('click', () => selectSettingsTab(tab));
+                tab.addEventListener('keydown', event => {
+                    const n = prefTabs.length;
+                    const next = { Home: 0, End: n - 1, ArrowLeft: (index + n - 1) % n, ArrowRight: (index + 1) % n,
+                        ArrowUp: (index + n - 1) % n, ArrowDown: (index + 1) % n }[event.key];
+                    if (typeof next !== 'number') return;
+                    event.preventDefault();
+                    selectSettingsTab(prefTabs[next], true);
+                });
+            });
+            new ResizeObserver(() => {
+                const vertical = getComputedStyle(container).flexDirection === 'column';
+                container.setAttribute('aria-orientation', vertical ? 'vertical' : 'horizontal');
+            }).observe(container);
+            try {
+                const saved = localStorage.getItem('mirra.settings.page');
+                selectSettingsTab(prefTabs.find(tab => tab.id === saved));
+            } catch {}
+            for (const group of document.querySelectorAll('.pref-segments:has(input[type="hidden"])')) {
+                const input = group.querySelector('input');
+                group.addEventListener('click', event => {
+                    const button = event.target.closest('button');
+                    if (!button || input.value === button.value) return;
+                    input.value = button.value;
+                    renderWindowBehaviors();
+                    void updateAppPreferences();
+                });
+            }
+        }
+
+        function selectSegment(id, active) {
+            const group = document.getElementById(id);
+            const buttons = [...group.querySelectorAll('button')];
+            group.style.setProperty('--option-count', buttons.length);
+            buttons.forEach((button, index) => {
+                const selected = button.id === active || button.value === active;
+                button.classList.toggle('is-active', selected);
+                button.setAttribute('aria-pressed', String(selected));
+                if (selected) group.style.setProperty('--option-index', index);
+            });
+        }
+
         function toggleSettingsPanel() {
             const panel = document.getElementById('settingsPanel');
-            panel.classList.toggle('is-open');
-            if (panel.classList.contains('is-open')) void syncAgentAccess();
+            const open = panel.classList.toggle('is-open');
+            panel.inert = !open;
+            document.getElementById('settingsButton').setAttribute('aria-expanded', String(open));
+            if (open) {
+                imageVisualSkills.close(false);
+                closeImageGenerationControls();
+                closeImageReasoningMenu();
+                closeKeySwitcher();
+                selectSettingsTab(prefTabs.find(tab => tab.tabIndex === 0), true);
+            } else {
+                hideApiEndpointUnlock();
+                document.getElementById('settingsButton').focus({ preventScroll: true });
+            }
             devtoolsSequenceBuffer = '';
         }
 
-        // 修改并应用主题模式
+        function hideApiEndpointUnlock() {
+            const form = document.getElementById('apiEndpointUnlockForm');
+            form.reset();
+            form.hidden = true;
+            document.getElementById('revealApiEndpointUnlock').hidden = apiEndpointUnlocked;
+        }
+
+        function syncSettingNumber(id, value) {
+            const input = document.getElementById(id);
+            if (input && document.activeElement !== input) input.value = value;
+        }
+
         function changeThemeMode(mode) {
             const html = document.documentElement;
-            const btnLight = document.getElementById('themeBtnLight');
-            const btnDark = document.getElementById('themeBtnDark');
-            const normalizedMode = mode === 'light' ? 'light' : 'dark';
-
-            if (normalizedMode === 'light') {
-                html.classList.remove('dark');
-                localStorage.setItem('theme', 'light');
-                btnLight.classList.add('is-active');
-                btnDark.classList.remove('is-active');
-            } else {
-                html.classList.add('dark');
-                localStorage.setItem('theme', 'dark');
-                btnDark.classList.add('is-active');
-                btnLight.classList.remove('is-active');
-            }
-            window.__pendingNativeTheme = normalizedMode;
-            window.pywebview?.api?.set_window_background(normalizedMode);
+            const normalizedMode = ['light', 'dark', 'system'].includes(mode) ? mode : 'system';
+            const resolvedMode = normalizedMode === 'system'
+                ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+                : normalizedMode;
+            html.classList.toggle('dark', resolvedMode === 'dark');
+            html.dataset.themeMode = normalizedMode;
+            localStorage.setItem('theme', normalizedMode);
+            document.querySelectorAll('.pref-themes button').forEach(button => {
+                const active = button.id.toLowerCase() === 'themebtn' + normalizedMode;
+                button.classList.toggle('is-active', active);
+                button.setAttribute('aria-pressed', String(active));
+            });
+            window.__pendingNativeTheme = resolvedMode;
+            window.pywebview?.api?.set_window_background?.(resolvedMode);
+            if (isSettingsPanelOpen()) markPreferenceSaved();
         }
 
         function updateRateLimitModeButtons() {
-            const usedMode = window.appState.rateLimitProgressMode === 'used';
-            document.getElementById('rateModeRemaining')?.classList.toggle('is-active', !usedMode);
-            document.getElementById('rateModeUsed')?.classList.toggle('is-active', usedMode);
+            const used = window.appState.rateLimitProgressMode === 'used';
+            selectSegment('rateModes', used ? 'rateModeUsed' : 'rateModeRemaining');
+            document.getElementById('rateModeHint').textContent = used ? '显示各周期的已用额度' : '显示各周期的剩余额度';
+        }
+
+        function renderWindowBehaviors() {
+            const close = document.getElementById('closeAction').value;
+            const mode = document.getElementById('backgroundUiMode').value;
+            selectSegment('closeActions', close);
+            selectSegment('trayModes', mode);
+            document.getElementById('trayBehavior').hidden = close === 'exit';
+            document.getElementById('closeActionHint').textContent = {
+                ask: '询问是否退出或最小化到托盘', tray: '双击托盘图标即可返回', exit: '直接退出，不再保留后台进程'
+            }[close];
+            document.getElementById('backgroundUiHint').textContent = {
+                delayed: '5 分钟后释放界面内存', active: '保留窗口，双击即可快速返回', low_power: '立即释放界面内存，唤回时重新加载'
+            }[mode];
         }
 
         function applyTitleBarMode(mode) {
@@ -430,9 +536,10 @@
         function updateTitleBarModeControls() {
             const selected = window.appState.titleBarMode;
             const active = window.appState.activeTitleBarMode;
-            document.getElementById('titleBarDefault')?.classList.toggle('is-active', selected === 'default');
-            document.getElementById('titleBarMinimal')?.classList.toggle('is-active', selected === 'minimal');
-            document.getElementById('titleBarOriginal')?.classList.toggle('is-active', selected === 'original');
+            selectSegment('titleBarModes', { default: 'titleBarDefault', minimal: 'titleBarMinimal', original: 'titleBarOriginal' }[selected]);
+            document.getElementById('titleBarHint').textContent = {
+                default: '显示应用名和窗口按钮', minimal: '将密钥工具栏并入标题栏', original: '使用 Windows 系统标题栏'
+            }[selected];
             document.getElementById('titleBarRestartRow').hidden = selected === active;
         }
 
@@ -449,6 +556,7 @@
         }
 
         async function changeRateLimitProgressMode(mode) {
+            const previous = window.appState.rateLimitProgressMode;
             window.appState.rateLimitProgressMode = mode === 'used' ? 'used' : 'remaining';
             updateRateLimitModeButtons();
             updateUI();
@@ -457,27 +565,33 @@
                 const result = await window.pywebview.api.update_rate_limit_progress_mode(
                     window.appState.rateLimitProgressMode
                 );
+                if (result?.ok === false) throw new Error(result.error || '保存用量显示失败');
+                markPreferenceSaved();
                 window.appState.rateLimitProgressMode = result?.rateLimitProgressMode === 'used'
                     ? 'used'
                     : 'remaining';
                 updateRateLimitModeButtons();
                 updateUI();
             } catch (error) {
-                console.error('保存频率窗口进度逻辑失败:', error);
+                window.appState.rateLimitProgressMode = previous;
+                updateRateLimitModeButtons();
+                updateUI();
+                showToast(error.message || '保存用量显示失败', 'error');
             }
         }
 
         // 更新用户设置的警报阈值
         async function updateThresholds() {
             const previous = { ...window.appState.thresholds };
-            const warnVal = parseFloat(document.getElementById('thWarn').value) || 50;
-            const dangerVal = parseFloat(document.getElementById('thDanger').value) || 25;
-            const criticalVal = parseFloat(document.getElementById('thCritical').value) || 10;
-
+            const percent = (id, fallback) => {
+                const input = document.getElementById(id);
+                const n = input.valueAsNumber;
+                input.value = Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : fallback;
+                return Number(input.value);
+            };
             window.appState.thresholds = {
-                warn: warnVal,
-                danger: dangerVal,
-                critical: criticalVal
+                warn: percent('thWarn', previous.warn), danger: percent('thDanger', previous.danger),
+                critical: percent('thCritical', previous.critical)
             };
             updateUI();
             if (!window.pywebview?.api?.update_thresholds) {
@@ -490,12 +604,12 @@
                     throw new Error(result?.error || '保存提醒阈值失败');
                 }
                 window.appState.thresholds = result.thresholds;
-                document.getElementById('thWarn').value = result.thresholds.warn;
-                document.getElementById('thDanger').value = result.thresholds.danger;
-                document.getElementById('thCritical').value = result.thresholds.critical;
+                syncSettingNumber('thWarn', result.thresholds.warn);
+                syncSettingNumber('thDanger', result.thresholds.danger);
+                syncSettingNumber('thCritical', result.thresholds.critical);
                 localStorage.setItem('api-tools-thresholds', JSON.stringify(result.thresholds));
                 updateUI();
-                showToast('提醒阈值已保存');
+                markPreferenceSaved();
             } catch (error) {
                 window.appState.thresholds = previous;
                 document.getElementById('thWarn').value = previous.warn;
@@ -520,26 +634,35 @@
                     backgroundMinutes * 60
                 );
                 if (result?.state) window.applyBackendState(result.state);
+                markPreferenceSaved();
             } catch (error) {
-                console.error('保存刷新周期失败:', error);
+                showToast(error.message || '保存刷新周期失败', 'error');
             }
         }
 
-        async function updateAppPreferences(showSavedToast = true) {
+        async function updateAppPreferences(handleError = true) {
             const closeAction = document.getElementById('closeAction').value;
             const backgroundUiMode = document.getElementById('backgroundUiMode').value;
             const startupEnabled = document.getElementById('startupEnabled').checked;
             if (!window.pywebview?.api?.update_app_preferences) return;
+            const controls = document.querySelectorAll('#titleBarModes button, #closeActions button, #trayModes button, #startupEnabled');
+            controls.forEach(button => { button.disabled = true; });
             try {
                 const result = await window.pywebview.api.update_app_preferences(
                     'startup', closeAction, startupEnabled, window.appState.titleBarMode, backgroundUiMode
                 );
                 if (!result?.ok) throw new Error(result?.error || '保存应用设置失败');
                 if (result.state) window.applyBackendState(result.state);
-                if (showSavedToast) showToast('应用设置已保存');
+                markPreferenceSaved();
             } catch (error) {
+                document.getElementById('closeAction').value = window.appState.closeAction;
+                document.getElementById('backgroundUiMode').value = window.appState.backgroundUiMode;
+                document.getElementById('startupEnabled').checked = window.appState.startupEnabled;
+                renderWindowBehaviors();
                 showToast(error.message || String(error), 'error');
-                throw error;
+                if (!handleError) throw error;
+            } finally {
+                controls.forEach(button => { button.disabled = false; });
             }
         }
 
@@ -568,6 +691,14 @@
             const ready = current.status === 'ready';
             document.getElementById('updateStatusText').textContent = current.message || '尚未检查更新';
             document.getElementById('checkUpdateButton').disabled = busy;
+            document.getElementById('prefUpdateMessage').textContent = current.message || '尚未检查更新';
+            const notes = stripChecksumNotes(current.releaseNotes || '');
+            const notesText = document.getElementById('prefNotesText');
+            if (notesText._lastNotes !== notes) {
+                document.getElementById('prefNotes').hidden = !notes;
+                notesText._lastNotes = notes;
+                if (notes) renderSimpleMarkdown(notesText, notes);
+            }
             document.getElementById('downloadUpdateButton').disabled = !current.available || busy;
             document.getElementById('declineUpdateButton').disabled = busy;
             document.getElementById('ignoreUpdateButton').disabled = !current.available || busy;

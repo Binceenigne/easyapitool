@@ -345,13 +345,12 @@ window.MirraPBRFlow = (() => {
             dialog.showModal();
         });
     }
-    function settings(existing, title) {
+    function settings(existing) {
         const st = state(), mode = imageModelFeatures().sizeMode;
         let ratio = existing?.aspectRatio || effectiveImageRatio();
         const sourceAspect = existing && aspect(primary(existing));
-        if (sourceAspect || ratio === 'auto') {
-            const [width, height] = smartImageAspectRatio(title).split(':').map(Number);
-            const target = sourceAspect || width / height;
+        if (sourceAspect && ratio !== 'auto') {
+            const target = sourceAspect;
             const candidates = Object.keys(IMAGE_SIZE_PRESETS).filter(r => r !== 'auto' && supportsImageRatio(r, mode));
             const distance = r => { const [w,h] = r.split(':'); return Math.abs(Math.log(w / h / target)); };
             ratio = candidates.sort((a,b) => distance(a) - distance(b))[0] || '1:1';
@@ -359,7 +358,7 @@ window.MirraPBRFlow = (() => {
         }
         if (!supportsImageRatio(ratio, mode)) throw Error('当前模型不支持原画幅');
         return { imageModel: st.imageModel, aspectRatio: ratio, resolution: st.resolution,
-            size: imageRequestSize(ratio, st.resolution, mode, title), quality: st.quality,
+            size: imageRequestSize(ratio, st.resolution, mode), quality: st.quality,
             ...(imageModelFeatures().complexity && st.complexity !== 'auto' ? { complexity: st.complexity } : {}),
             output_format: 'png', transparency: 'opaque', background: 'opaque', imageCount: 1 };
     }
@@ -388,7 +387,7 @@ window.MirraPBRFlow = (() => {
         const steps = existing ? missing(existing) : stages;
         if (!steps.length) return;
         let opts;
-        try { opts = settings(existing, title); } catch (e) { return fail(e.message); }
+        try { opts = settings(existing); } catch (e) { return fail(e.message); }
         const reasoning = currentImageReasoningRequestOptions();
         const think = imageModeUsesReasoning(reasoning.reasoningMode);
         const webSearchEnabled = imageTierFeature('webSearch') && (state().reasoningAdvanced || think && state().webSearchEnabled);
@@ -449,6 +448,12 @@ window.MirraPBRFlow = (() => {
         try {
             if (!existing) await runBatch(batch, ['reference'], () => root, generate, refresh);
             if (primary(set)?.path && !batch.errors.reference && !set.stopRequested) {
+                // Only the reference is free to choose its aspect. All maps must line up with it.
+                if (opts.size === 'auto') {
+                    const source = primary(set);
+                    const actual = source.width && source.height ? source.width + 'x' + source.height : source.actualSize;
+                    if (/^\d+x\d+$/.test(actual)) opts.size = actual;
+                }
                 await runBatch(batch, steps.filter(k => k !== 'reference'), k => 'pm-' + k + '-' + uuid(), generate, refresh);
             }
         } finally {
