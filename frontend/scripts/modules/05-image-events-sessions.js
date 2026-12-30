@@ -1055,7 +1055,7 @@
                 ...(requestPrompt !== finalPrompt ? { originalPrompt: finalPrompt } : {}),
                 ...(pixelArt ? { pixelArt } : {}),
                 imageModel: window.imageEditState.imageModel,
-                size: imageRequestSize(aspectRatio, resolution, imageModelFeatures().sizeMode),
+                ...imageSizeOptions(aspectRatio, resolution),
                 resolution,
                 aspectRatio,
                 background: transparency,

@@ -1,10 +1,19 @@
 {
   "schema_version": 1,
-  "reviewed_at": "2026-11-24",
+  "reviewed_at": "2026-12-13",
   "compaction_ratio": 0.9,
   "compaction_basis": "usable_input_budget",
   "compaction_source": "https://developers.openai.com/api/docs/guides/compaction",
   "models": {
+    "gpt-6.3-astra": {
+      "context_window": 1050000,
+      "max_input_tokens": 922000,
+      "max_output_tokens": 128000,
+      "reasoning": true,
+      "server_compaction": true,
+      "compaction_status": "documented",
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.3-astra"
+    },
     "gpt-6.2-astra": {
       "context_window": 1050000,
       "max_input_tokens": 922000,

@@ -436,7 +436,7 @@ window.MirraPBRFlow = (() => {
                 throw Error('密钥、模型或权限已变更，已暂停生成');
             }
             const options = { ...opts, requestId, sessionId: root,
-                ...(first ? { ...reasoning, originalPrompt: title, webSearchEnabled }
+                ...(first ? { ...reasoning, ...imageSizeOptions(opts.aspectRatio, opts.resolution), originalPrompt: title, webSearchEnabled }
                     : { originalPrompt: 'PBR · ' + labels[stage], reasoningMode: 'instant', webSearchEnabled: false }) };
             const source = first ? paths : [primary(set).path];
             const materialHint = ['base', 'orm'].includes(stage)

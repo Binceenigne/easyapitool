@@ -959,7 +959,7 @@
         }
 
         function imageRequestSize(ratio, resolution, mode = imageModelFeatures().sizeMode) {
-            // Image chooses both dimensions in auto mode. Never infer a square from missing hints.
+            // The planner resolves smart sizes once per batch, after seeing the prompt and references.
             if (ratio === 'auto') return 'auto';
             if (mode === 'fixed') return STANDARD_IMAGE_SIZES[ratio] || 'auto';
             if (mode !== 'flexible') return 'auto';
@@ -974,6 +974,11 @@
             }
             const dimensions = width >= height ? [long, short] : [short, long];
             return dimensions.join('x');
+        }
+
+        function imageSizeOptions(ratio, resolution, mode = imageModelFeatures().sizeMode) {
+            const size = imageRequestSize(ratio, resolution, mode);
+            return ratio === 'auto' && mode === 'flexible' ? { size, smartSize: true } : { size };
         }
 
         function setImageResolution(resolution, persist = true) {
@@ -998,14 +1003,17 @@
         }
 
         function syncImageRatioOptions(mode, ratio) {
-            const pixelGrid = Boolean(imageVisualSkills.pixelArtOptions());
-            document.getElementById('imageResolutionSection').hidden = mode !== 'flexible' || (ratio === 'auto' && !pixelGrid);
-            document.getElementById('imageResolutionLabel').textContent = pixelGrid && ratio === 'auto' ? '像素放大上限' : '分辨率';
+            document.getElementById('imageResolutionSection').hidden = mode !== 'flexible';
             const group = document.getElementById('imageAspectRatioSection');
             group.hidden = mode === 'auto';
             group.classList.toggle('uses-standard-sizes', mode === 'fixed');
             document.querySelectorAll('#imageAspectRatioButtons button').forEach(button => {
                 const active = button.dataset.ratio === ratio;
+                if (button.dataset.ratio === 'auto') {
+                    button.dataset.imageTip = mode === 'flexible'
+                        ? 'AI 根据提示词和参考图选择画幅。Instant 新建任务时，每批使用一次计费的轻量模型调用。续作和其他思维模式复用已有规划。'
+                        : '由图片模型自动决定宽高。';
+                }
                 button.hidden = !supportsImageRatio(button.dataset.ratio, mode);
                 button.classList.toggle('is-active', active);
                 button.setAttribute('aria-pressed', String(active));
@@ -1072,7 +1080,7 @@
             const resolutionLabel = document.getElementById('imageResolutionLabel');
             const pixelGrid = imageVisualSkills.pixelArtOptions();
             resolutionLabel.dataset.imageTip = size === 'auto'
-                ? '智能比例由模型自主决定宽高。选择固定比例后可指定分辨率。'
+                ? `智能比例按最长边 ${IMAGE_RESOLUTIONS[resolution]} 像素生成。超过模型总像素上限时会等比下调。`
                 : (pixelGrid ? '预计源图 ' : '预计输出 ') + size.replace('x', ' × ') + (Math.max(...size.split('x').map(Number)) < IMAGE_RESOLUTIONS[resolution]
                     ? ' 像素，已按模型的像素上限调整。' : ' 像素。分辨率越高通常用量越大。');
             if (pixelGrid) {
@@ -1085,7 +1093,7 @@
             const resolutionSummary = document.getElementById('imageGenerationResolutionSummary');
             resolutionSummary.textContent = { sd: '标清', hd: '高清', uhd: '超清' }[resolution];
             resolutionSummary.dataset.resolution = resolution;
-            resolutionSummary.hidden = mode !== 'flexible' || (ratio === 'auto' && !pixelGrid);
+            resolutionSummary.hidden = mode !== 'flexible';
             document.getElementById('imageGenerationResolutionDivider').hidden = resolutionSummary.hidden;
             const buttonLabel = document.querySelector('#generateEditedImageButton span');
             if (buttonLabel && !window.imageEditState.busy) {

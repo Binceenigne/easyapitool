@@ -453,6 +453,8 @@
             originalPrompt: String(result.originalPrompt || pending?.prompt || ''),
             imageModel: result.imageModel || pending?.imageModel || 'gpt-image-2',
             aspectRatio: result.aspectRatio || pending?.aspectRatio || 'auto',
+            size: result.size || pending?.size || 'auto',
+            resolution: result.resolution || pending?.resolution || '',
             transparency: ['auto', 'opaque', 'transparent'].includes(result.transparency)
                 ? result.transparency
                 : ['auto', 'opaque', 'transparent'].includes(pending?.transparency)
@@ -1031,6 +1033,8 @@
                 transparency: options.background || options.transparency || 'auto',
                 imageModel: options.imageModel || 'gpt-image-2',
                 aspectRatio: options.aspectRatio || 'auto',
+                size: options.size,
+                resolution: options.resolution,
                 pixelArt: options.pixelArt || null,
                 pixelResults: options.pixelArt ? new Map() : null,
                 pixelLongestEdge: pixelGridLongestEdge(options),
