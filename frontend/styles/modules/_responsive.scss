@@ -220,21 +220,6 @@
 .height-details #keyForm,
 .height-details-metrics #keyForm { gap: 6px; }
 
-:is(.height-summary-2, .height-summary-4, .height-summary-countdown, .height-details, .height-details-metrics) {
-    #settingsHeader { flex-basis: 29px; min-height: 29px; padding-top: 4px; padding-bottom: 4px; }
-    #settingsContent { padding: 7px; gap: 6px; }
-    .settings-group { gap: 4px; }
-    .settings-help,
-    #settingsFooter { display: none; }
-}
-.height-summary-2 .refresh-cards { display: none; }
-
-.width-narrow {
-    .settings-group:first-child > div,
-    .settings-group:nth-child(2) > div,
-    .refresh-cards { grid-template-columns: minmax(0, 1fr); }
-}
-
 @media (max-width: $model-single-column-breakpoint) {
     #modelModalList { grid-template-columns: minmax(0, 1fr); }
 }

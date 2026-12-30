@@ -243,6 +243,189 @@ const imageVisualSkills = (() => {
         return sentence.length > 64 ? sentence.slice(0, 63).trimEnd() + '…' : sentence;
     }
 
+    // Search the original catalog, never the filtered or currently rendered grid.
+    let search, results, searchIndex, matches = [], highlighted = -1;
+    const normalizeQuery = text => text.normalize('NFKC').toLowerCase().replace(/[\s→>·-]/g, '');
+
+    function descriptionFor(skill, choice) {
+        const description = [choice ? choiceDescription(choice) : skill.summary];
+        if (skill.agent || choice?.agent) description.push('需要 Flash 或其他已开放的思维档位。');
+        else if (!choice && skill.steps.some(step => step.choices.some(option => option.agent))) description.push('部分配置需要 Agent。');
+        if (choice ? choice.edit : skill.edit) description.push('适合基于参考图编辑，也支持纯文字生成。');
+        return description.join(' ');
+    }
+
+    function buildSearchIndex() {
+        const index = [];
+        for (const skill of IMAGE_VISUAL_SKILLS) {
+            function add(step, choice, parents = {}) {
+                const path = [skill.name, ...skill.steps.flatMap(item => {
+                    const parent = item.choices.find(option => option.id === parents[item.id]);
+                    return parent ? [parent.name] : [];
+                })];
+                if (choice) path.push(choice.name);
+                const title = path.join(' › ');
+                const description = descriptionFor(skill, choice);
+                index.push({ skill, step, choice, parents, title, description,
+                    name: normalizeQuery(path.at(-1)), path: normalizeQuery(path.join('')),
+                    keywords: normalizeQuery([skill.title, step?.name, description].join(' ')) });
+            }
+            add();
+            for (const step of skill.steps) {
+                let branches = [{}];
+                for (const [key, values] of Object.entries(step.when || {})) {
+                    branches = branches.flatMap(parent => values.map(value => ({ ...parent, [key]: value })));
+                }
+                for (const parents of branches) for (const choice of step.choices) add(step, choice, parents);
+            }
+        }
+        return index;
+    }
+
+    function clearSearch() {
+        if (!search) return;
+        search.value = '';
+        search.removeAttribute('aria-activedescendant');
+        search.setAttribute('aria-expanded', 'false');
+        results.hidden = true;
+        results.replaceChildren();
+        matches = [];
+        highlighted = -1;
+        document.getElementById('imageSkillSearchClear').hidden = true;
+    }
+
+    function pickResult(hit) {
+        if (!hit || hit.lock) return;
+        const { skill, step, choice, parents } = hit;
+        clearSearch();
+        search.blur();
+        if (!choice) return chooseSkill(skill);
+        const current = editor?.skill === skill ? editor.chosen : selected.get(skill.id);
+        const chosen = { ...current, ...parents, [step.id]: choice.id };
+        if (step.exclude && chosen[step.exclude] === choice.id) delete chosen[step.exclude];
+        editor = { skill, chosen, index: 0, fromSearch: true };
+        refreshEditor();
+        finishOrAsk();
+    }
+
+    function highlightResult(index) {
+        if (index === highlighted) return;
+        results.children[highlighted]?.setAttribute('aria-selected', 'false');
+        highlighted = index;
+        const row = results.children[index];
+        if (row) {
+            row.setAttribute('aria-selected', 'true');
+            search.setAttribute('aria-activedescendant', row.id);
+            row.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    function showResults() {
+        const terms = search.value.trim().split(/\s+/).map(normalizeQuery).filter(Boolean);
+        if (!terms.length) return clearSearch();
+        const query = terms.join('');
+        searchIndex ??= buildSearchIndex();
+        matches = [];
+        for (const hit of searchIndex) {
+            const rank = hit.name === query ? 0 : hit.name.startsWith(query) ? 1 : hit.name.includes(query) ? 2
+                : hit.path.includes(query) ? 3 : terms.every(term => hit.path.includes(term) || hit.keywords.includes(term)) ? 4 : -1;
+            if (rank < 0) continue;
+            const lock = lockReason(Boolean(hit.skill.agent || hit.choice?.agent || agentInstructions(hit.skill, hit.parents).length));
+            matches.push({ ...hit, rank, lock });
+        }
+        matches.sort((a, b) => a.rank - b.rank);
+        const items = document.createDocumentFragment();
+        matches.forEach((hit, index) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.role = 'option';
+            row.tabIndex = -1;
+            row.className = 'visual-skill-result';
+            row.id = 'imageSkillHit-' + index;
+            row.setAttribute('aria-selected', 'false');
+            row.disabled = !!hit.lock;
+            const icon = thumbnail(hit.skill, hit.choice);
+            const img = icon.querySelector('img');
+            if (img) img.loading = 'lazy';
+            const copy = document.createElement('span');
+            const title = document.createElement('strong');
+            title.textContent = hit.title;
+            const detail = document.createElement('span');
+            detail.textContent = hit.lock || hit.description;
+            copy.append(title, detail);
+            row.append(icon, copy);
+            if (hit.lock) row.insertAdjacentHTML('beforeend', iconMarkup('lock-keyhole', 'icon-12'));
+            row.addEventListener('mousedown', event => event.preventDefault());
+            row.addEventListener('click', () => pickResult(hit));
+            items.append(row);
+        });
+        if (!matches.length) {
+            const label = document.createElement('p');
+            label.role = 'status';
+            label.textContent = '没有匹配的风格，试试其他关键词';
+            items.append(label);
+        }
+        results.replaceChildren(items);
+        results.scrollTop = 0;
+        highlighted = -1;
+        search.removeAttribute('aria-activedescendant');
+        search.setAttribute('aria-expanded', 'true');
+        document.getElementById('imageSkillSearchClear').hidden = false;
+        results.hidden = false;
+        highlightResult(matches.findIndex(hit => !hit.lock));
+    }
+
+    function initSearch() {
+        search = document.getElementById('imageSkillSearch');
+        results = document.getElementById('imageSkillResults');
+        search.addEventListener('input', event => { if (!event.isComposing) showResults(); });
+        search.addEventListener('compositionend', showResults);
+        search.addEventListener('keydown', event => {
+            if (event.isComposing || event.keyCode === 229) {
+                event.stopPropagation();
+                return;
+            }
+            if (event.key === 'Escape' && search.value) {
+                event.preventDefault();
+                event.stopPropagation();
+                clearSearch();
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                pickResult(matches[highlighted]);
+            } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && highlighted >= 0) {
+                event.preventDefault();
+                let next = highlighted;
+                do {
+                    next = (next + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+                } while (matches[next].lock);
+                highlightResult(next);
+            } else if (event.key === 'Tab') clearSearch();
+        });
+        document.getElementById('imageSkillSearchClear').addEventListener('click', () => {
+            clearSearch();
+            search.focus();
+        });
+        root.addEventListener('pointerdown', event => {
+            if (!event.target.closest('.visual-skill-search, #imageSkillResults')) clearSearch();
+        });
+    }
+
+    function refreshEditor() {
+        editor.steps = stepsFor(editor.skill, editor.chosen);
+        const steps = new Map(editor.steps.map(item => [item.id, item]));
+        editor.chosen = Object.fromEntries(Object.entries(editor.chosen).filter(([id, value]) => {
+            const item = steps.get(id);
+            return item && choicesFor(item, editor.chosen).some(option => option.id === value);
+        }));
+    }
+
+    function finishOrAsk() {
+        const missing = editor.steps.findIndex(step => !editor.chosen[step.id]);
+        if (missing < 0) return activate(editor.skill, editor.chosen);
+        editor.index = missing;
+        render('right');
+    }
+
     function makeTile(skill, { choice, active = false, onSelect }) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -256,13 +439,9 @@ const imageVisualSkills = (() => {
         const name = document.createElement('span');
         name.className = 'visual-skill-choice-name';
         name.textContent = choice?.name || skill.name;
-        const description = [choice ? choiceDescription(choice) : skill.summary];
         const editHint = choice ? choice.edit : skill.edit;
         button.setAttribute('aria-label', choice?.name || skill.title);
-        if (needsAgent) description.push('需要 Flash 或其他已开放的思维档位。');
-        if (containsAgentChoice) description.push('部分配置需要 Agent。');
-        if (editHint) description.push('适合基于参考图编辑，也支持纯文字生成。');
-        button.dataset.imageTip = description.join(' ');
+        button.dataset.imageTip = descriptionFor(skill, choice);
         button.append(thumbnail(skill, choice), name);
         if (needsAgent || containsAgentChoice) {
             const badge = document.createElement('span');
@@ -322,6 +501,7 @@ const imageVisualSkills = (() => {
     }
 
     function render(direction = '', focusGrid = true) {
+        clearSearch();
         const previousGrid = direction && motionEnabled() && grid.childElementCount ? grid.cloneNode(true) : null;
         const previousView = root.dataset.view;
         const previousScroll = grid.scrollTop;
@@ -379,17 +559,13 @@ const imageVisualSkills = (() => {
         const reason = lockReason(Boolean(editor.skill.agent || choice.agent));
         if (reason) return showToast(reason, 'info');
         editor.chosen[step.id] = choice.id;
-        editor.steps = stepsFor(editor.skill, editor.chosen);
-        const steps = new Map(editor.steps.map(item => [item.id, item]));
-        editor.chosen = Object.fromEntries(Object.entries(editor.chosen).filter(([id, value]) => {
-            const item = steps.get(id);
-            return item && choicesFor(item, editor.chosen).some(option => option.id === value);
-        }));
+        refreshEditor();
         nextStep();
     }
 
     function nextStep() {
         if (!activeStep() || !editor.chosen[activeStep().id]) return;
+        if (editor.fromSearch) return finishOrAsk();
         if (editor.index === editor.steps.length - 1) return activate(editor.skill, editor.chosen);
         editor.index += 1;
         render('right');
@@ -497,9 +673,15 @@ const imageVisualSkills = (() => {
         const trigger = document.getElementById('imageSkillButton').getBoundingClientRect();
         const bounds = document.getElementById('appMain').getBoundingClientRect();
         const left = Math.max(8, shell.left + 1);
-        const width = Math.min(shell.width - 2, window.innerWidth - left - 8);
-        const bottom = Math.max(8, window.innerHeight - trigger.top + 8);
-        const height = Math.max(0, trigger.top - Math.max(8, bounds.top + 8) - 8);
+        const available = window.innerWidth - left - 8;
+        const minWidth = document.documentElement.dataset.platform === 'android'
+            ? Math.min(396, window.innerWidth - left * 2) : 310;
+        const width = Math.max(0, Math.min(available, Math.max(minWidth, shell.width - 2)));
+        const viewport = window.visualViewport;
+        const top = viewport?.offsetTop || 0;
+        const limit = Math.min(trigger.top, top + (viewport?.height || window.innerHeight));
+        const bottom = Math.max(8, window.innerHeight - limit + 8);
+        const height = Math.max(0, limit - Math.max(top + 8, bounds.top + 8) - 8);
         const anchor = opener?.getBoundingClientRect() || trigger;
         const origin = Math.max(0, Math.min(width, anchor.left + anchor.width / 2 - left));
         root.style.left = `${left}px`;
@@ -532,6 +714,7 @@ const imageVisualSkills = (() => {
 
     function close(restoreFocus = true) {
         if (!opener) return;
+        clearSearch();
         const source = opener;
         opener = null;
         editor = null;
@@ -561,6 +744,7 @@ const imageVisualSkills = (() => {
         document.body.append(root);
         grid = document.getElementById('imageSkillGrid');
         initCategories();
+        initSearch();
         document.getElementById('pbrLaunch').addEventListener('click', () => {
             close();
             void MirraPBR.open();

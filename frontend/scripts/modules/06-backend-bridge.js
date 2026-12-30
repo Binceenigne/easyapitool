@@ -100,23 +100,11 @@
                 window.appState.activeKeyId = window.appState.keys[0]?.id || null;
             }
 
-            document.getElementById('thWarn').value = window.appState.thresholds.warn;
-            document.getElementById('thDanger').value = window.appState.thresholds.danger;
-            document.getElementById('thCritical').value = window.appState.thresholds.critical;
+            syncSettingNumber('thWarn', window.appState.thresholds.warn);
+            syncSettingNumber('thDanger', window.appState.thresholds.danger);
+            syncSettingNumber('thCritical', window.appState.thresholds.critical);
             updateRateLimitModeButtons();
-            const foregroundRefreshInput = document.getElementById('foregroundRefreshMinutes');
-            const backgroundRefreshInput = document.getElementById('backgroundRefreshMinutes');
-            if (foregroundRefreshInput) foregroundRefreshInput.value = Math.max(
-                1, Math.round(window.appState.refreshIntervals.foreground / 60)
-            );
-            if (backgroundRefreshInput) backgroundRefreshInput.value = Math.max(
-                5, Math.round(window.appState.refreshIntervals.background / 60)
-            );
-            document.getElementById('closeAction').value = window.appState.closeAction;
-            document.getElementById('backgroundUiMode').value = window.appState.backgroundUiMode;
-            document.getElementById('startupEnabled').checked = window.appState.startupEnabled;
             applyTitleBarMode(window.appState.activeTitleBarMode);
-            updateTitleBarModeControls();
             document.getElementById('settingsVersionValue').textContent = `v${window.appState.appVersion}`;
             window.applyUpdateState(window.appState.update);
             updateRefreshBadge();
