@@ -51,6 +51,9 @@ class WebApi:
     def add_key(self, name: str, value: str, base_url: str = "") -> dict[str, Any]:
         return self._controller.add_key(name, value, base_url)
 
+    def set_active_key(self, key_id: str) -> dict[str, Any]:
+        return self._controller.set_active_key(key_id)
+
     def delete_key(self, key_id: str) -> dict[str, Any]:
         return self._controller.delete_key(key_id)
 

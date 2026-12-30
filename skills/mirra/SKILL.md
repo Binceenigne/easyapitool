@@ -1,23 +1,33 @@
 ---
 name: mirra
-description: Use Mirra on Windows to generate or edit images in batches, continue an image session, compose visual styles offline, recover pixel grids, pack or split PBR maps, or run a task workspace using saved Mirra keys or a caller-specified compatible Images API. Use when asked to invoke Mirra, DJYX_APITOOL or its local image tools.
+description: 使用 Windows 本机 Mirra（DJYX_APITOOL）批量生图、编辑或续作，组合视觉风格、恢复像素网格、拆装 PBR 贴图，或通过指定的兼容接口执行图片工作区任务。用户提到 Mirra、调用其客户端或本机图片工具时使用。
 ---
 
 # Mirra 本机图片工具
+
+## 默认调用方式
+
+用户要求用 Mirra 生图或编辑时，直接沿用客户端当前选中的密钥，省略 `--key` 和 `keyId`。无需列出账号，也不必请用户再次选密钥。需要核对模型权限时只查 `& $m current`。用户明确要求查看账号、比较权限或指定其他密钥时才用 `& $m keys` 和 `--key ID`。遇到失效、限额或权限错误时说明具体原因，保留当前选择。
 
 ## 连接和启动
 
 在与用户相同的 Windows 账户中使用 PowerShell。客户端首次运行时会安装独立 CLI 和这份说明。后续命令沿用变量 `$m`。
 
 ```powershell
-$m = "$env:LOCALAPPDATA\API_TOOLS\agent\mirra.exe"
+$m = "$HOME\.mirra\agent\mirra.exe"
 & $m status
 ```
 
 - 已连接就直接使用。客户端打开但接口未启用时，请用户在「设置 → 本机 AI 接口」点击「开启」。设置会保留。开启后，本机当前账户的程序可以用已保存的密钥提交计费任务。
-- 客户端已退出时，运行 `& $m start`。它从本机启动记录拉起无窗口服务并等待就绪。再次启动会复用已运行的服务。`& $m stop` 只关闭空闲的无窗口服务。用户打开窗口后，保留客户端运行。
-- 找不到 CLI 或启动记录已失效时，请运行新版 `API_TOOLS.exe` 一次。`& $m skill` 优先读取运行中服务的说明，离线时读取随客户端安装的副本。无需自行安装 Python、Go 或其他运行时。
+- 客户端已退出时，运行 `& $m start`。无窗口服务会在 Windows 通知区域显示托盘图标，双击即可打开主界面。再次启动会复用已运行的服务。`& $m stop` 只关闭空闲的无窗口服务。用户打开窗口后，保留客户端运行。
+- 找不到 CLI 或启动记录已失效时，请用户从 Windows 文件资源管理器打开一次新版 `API_TOOLS.exe`。仅使用用户目录中的 `.mirra` 入口，避免读取打包应用的旧缓存。`& $m skill` 优先读取运行中服务的说明，离线时读取随客户端安装的副本。无需自行安装 Python、Go 或其他运行时。
 - 除 `skill`、`help` 外，标准输出为 UTF-8 JSON。Windows PowerShell 读取中文时，可先设 `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)`。用 `ConvertFrom-Json` 解析返回值。错误写入标准错误，检查 `$LASTEXITCODE`。
+
+## 安装到 Codex
+
+仅在用户要安装或更新时执行。已有 `mirra` 时在原位置更新，避免出现两个同名条目。新安装使用 Codex 识别的个人技能目录，如 `$HOME\.agents\skills\mirra`。保留用户自定义的改动。
+
+从 `$HOME\.mirra\agent` 只复制 `SKILL.md`、`agents/openai.yaml` 和 `assets/mirra.png` 三个文件，保持相对目录。不要复制整个运行目录，里面有本机连接凭据和任务记录。检查名称为 `mirra`，图标和入口存在后，告诉用户可在输入框键入 `$mirra`，从候选中选择「Mirra 图片工具」。如果未出现，可重新打开 Codex。安装和验证无需列出密钥或发起生图。
 
 ## 选择执行方式
 
@@ -36,7 +46,6 @@ $m = "$env:LOCALAPPDATA\API_TOOLS\agent\mirra.exe"
 ### 单任务、批量和结果
 
 ```powershell
-& $m keys
 & $m init .\samples
 & $m plan --file .\samples
 & $m run --file .\samples
@@ -44,12 +53,12 @@ $m = "$env:LOCALAPPDATA\API_TOOLS\agent\mirra.exe"
 
 `init` 创建本地双任务示例 `mirra.json`，不覆盖已有文件。`--file` 接收 UTF-8 JSON 文件、含 `mirra.json` 的目录或 `-` 标准输入。文件中相对路径以配置目录为准，命令行的 `--ref` 相对当前目录。也可用 `--json` 传入一个 JSON 对象。命令行给出的任务字段覆盖每一项的同名字段。
 
-`keys` 只提供密钥 ID、名称、主机和模型权限。根据用户指定的账号选 ID，检查模型和档位。列表为空或档位缺失时，在客户端添加或刷新密钥。以下示例将 `KEY_ID` 替换为实际 ID。
+`status.activeKeyId` 对应主界面的当前密钥。没有绑定密钥时，仍可使用本地工具或显式指定外部接口。批量任务在提交时确定账号，运行中切换密钥不影响该批任务。
 
 ```powershell
-& $m plan --key KEY_ID --prompt '海岸灯塔' --ratio 3:2 --resolution hd
-& $m run --key KEY_ID --prompt '海岸灯塔' --ratio 3:2 --resolution hd --id coast-01
-& $m run --key KEY_ID --prompt '改成深秋' --ref .\photo.png --id edit-01
+& $m plan --prompt '海岸灯塔' --ratio 3:2 --resolution hd
+& $m run --prompt '海岸灯塔' --ratio 3:2 --resolution hd --id coast-01
+& $m run --prompt '改成深秋' --ref .\photo.png --id edit-01
 ```
 
 批量文件 `batch.json` 的结构如下。`op` 省略时为 `generate`。传参考图会执行编辑。
@@ -69,8 +78,8 @@ $m = "$env:LOCALAPPDATA\API_TOOLS\agent\mirra.exe"
 ```
 
 ```powershell
-& $m plan --file .\batch.json --key KEY_ID
-$job = & $m submit --file .\batch.json --key KEY_ID | ConvertFrom-Json
+& $m plan --file .\batch.json
+$job = & $m submit --file .\batch.json | ConvertFrom-Json
 & $m get $job.id
 & $m wait $job.id --timeout 1800
 & $m jobs --workspace coast
@@ -89,7 +98,7 @@ $job = & $m submit --file .\batch.json --key KEY_ID | ConvertFrom-Json
 | 任务参数 | 用法 |
 | --- | --- |
 | `op`、`name`、`prompt` | 操作、任务名、提示词。可用 `--op polish` 只润色，返回 `result.prompt` |
-| `keyId`、`model` | `--key` 指定本机 ID，`--model` 选择当前账号开放的模型 |
+| `keyId`、`model` | 省略时使用当前密钥及其默认模型。`--key ID` 仅覆盖本次任务，`--model` 选择已开放的模型 |
 | `refs`、`styles` | 参考图路径数组，最多 16 张，每张最多 50 MiB。风格数组接受 ID 或带 `choices` 的对象 |
 | `ratio`、`resolution` | 默认 `ratio=auto`，交给模型决定宽高。需要指定长边时选择 9:16、2:3、3:4、1:1、4:3、3:2、16:9 或 21:9。sd（默认）、hd、uhd 的长边目标为 1536、2560、3840，受模型与档位上限影响。像素画另用此档位决定本地放大上限 |
 | `size` | 可单独指定 `1536x1024` 等尺寸，勿同时设置比例或分辨率 |
@@ -124,11 +133,11 @@ $job = & $m submit --file .\batch.json --key KEY_ID | ConvertFrom-Json
 
 ## 直接使用本机 HTTP
 
-CLI 自动处理连接。自行编写调用器时，每次启动后从 `%LOCALAPPDATA%\API_TOOLS\agent\connection.json` 读取 `port` 和 `token`，只向 `http://127.0.0.1:<port>/v1` 直连，禁用代理和重定向。携带 `Authorization: Bearer <token>`。不要把连接文件或请求头加入日志。接口不接受网页跨域请求。POST 和 PUT 使用 UTF-8 JSON 对象，最大 2 MiB，空操作传 `{}`。参考图传本机绝对路径。
+CLI 自动处理连接。自行编写调用器时，每次启动后从 `%USERPROFILE%\.mirra\agent\connection.json` 读取 `port` 和 `token`，只向 `http://127.0.0.1:<port>/v1` 直连，禁用代理和重定向。携带 `Authorization: Bearer <token>`。不要把连接文件或请求头加入日志。接口不接受网页跨域请求。POST 和 PUT 使用 UTF-8 JSON 对象，最大 2 MiB，空操作传 `{}`。参考图传本机绝对路径。
 
 | 方法 | 路径 | 结果或输入 |
 | --- | --- | --- |
-| GET | `/status`、`/skill`、`/keys` | 运行状态、`skill` 字段内的完整 Markdown、可用账号 |
+| GET | `/status`、`/skill`、`/current`、`/keys` | 运行状态、`skill` 字段内的完整 Markdown、当前账号、账号列表（`active` 标识当前项） |
 | GET | `/styles`、`/styles/{id}` | 风格列表、完整配方 |
 | POST | `/compose` | `{"prompt":"主题","styles":["pixel-art"]}` |
 | GET / PUT | `/workspaces/{name}` | 查询或替换 `defaults`，GET `/workspaces` 列表 |

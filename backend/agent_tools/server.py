@@ -15,12 +15,13 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from mirra_agents.retry import safe_text
 
 from ..common import APP_VERSION
-from ..platform import app_data_dir, generated_pictures_dir, resource_path
+from ..platform import generated_pictures_dir, resource_path
+from ..user_state import state_dir
 from .jobs import Jobs, encode
 from .recipes import catalog, compose, styles
 from .tasks import fields, keys
 
-PROMPT = '请在 PowerShell 中执行以下命令，获取 Mirra Skill。\n& "$env:LOCALAPPDATA\\API_TOOLS\\agent\\mirra.exe" skill'
+PROMPT = '请在 PowerShell 中执行以下命令，获取 Mirra Skill。\n& "$HOME\\.mirra\\agent\\mirra.exe" skill'
 LIMIT = 2 * 1024 * 1024
 
 
@@ -44,7 +45,10 @@ def install(root):
     launch = [sys.executable]
     if not getattr(sys, "frozen", False):
         launch.append(str(resource_path("app.py")))
-    atomic(root / "SKILL.md", skill_text().encode())
+    for name in ("agents/openai.yaml", "assets/mirra.png", "SKILL.md"):
+        dest = root / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        atomic(dest, resource_path("skills/mirra/" + name).read_bytes())
     atomic(root / "launch.json", encode(launch).encode())
     atomic(root / "mirra.exe", resource_path("build/agent/mirra.exe").read_bytes())
 
@@ -122,9 +126,13 @@ class Handler(BaseHTTPRequestHandler):
                     "api": 1,
                     "active": len(jobs.live),
                     "headless": self.server.background_only(),
+                    "activeKeyId": jobs.controller.store.active_key_id(),
                 }
             case "GET", ["skill"]:
                 return {"skill": skill_text()}
+            case "GET", ["current"]:
+                active = keys(jobs.controller.store, current_only=True)
+                return {"key": active[0] if active else None}
             case "GET", ["keys"]:
                 return {"keys": keys(jobs.controller.store)}
             case "GET", ["styles"]:
@@ -160,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
 class LocalAgent:
     def __init__(self, controller, root=None, outputs=None, background_only=lambda: False):
         self.controller = controller
-        self.root = root or app_data_dir() / "agent"
+        self.root = root or state_dir() / "agent"
         self.outputs = outputs or generated_pictures_dir() / "agent-workspaces"
         self.background_only = background_only
         self.lock = threading.RLock()

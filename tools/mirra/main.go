@@ -20,7 +20,8 @@ import (
 
 type object = map[string]any
 
-var root = filepath.Join(os.Getenv("LOCALAPPDATA"), "API_TOOLS", "agent")
+// AppData can be redirected into a stale package cache in MSIX hosts.
+var root = filepath.Join(os.Getenv("USERPROFILE"), ".mirra", "agent")
 var client = &http.Client{Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true},
 	Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 var offline = errors.New("Mirra 本机接口未连接。运行 mirra skill 获取启动说明")
@@ -71,6 +72,9 @@ func get(path string) (object, error) { return call("GET", path, nil, "") }
 func start() (object, error) {
 	if r, e := get("status"); e == nil {
 		return r, nil
+	}
+	if _, err := os.Stat(filepath.Join(root, "..", "api_tools.db")); err != nil {
+		return nil, errors.New("请先从 Windows 文件资源管理器打开一次新版 Mirra，初始化桌面账号")
 	}
 	raw, e := os.ReadFile(filepath.Join(root, "launch.json"))
 	var args []string
@@ -125,10 +129,11 @@ func wait(id string, seconds int) (object, error) {
 	}
 }
 
-const help = `mirra skill | start | status | stop | keys | styles [ID] | compose
+const help = `mirra skill | start | status | stop | current | keys | styles [ID] | compose
 mirra plan | submit | run [--file mirra.json | --json JSON] [--workspace NAME] [--id ID]
 mirra jobs [--workspace NAME] | get ID | wait ID [--timeout SECONDS] | cancel ID
 mirra workspaces | config NAME [--file FILE] | init DIRECTORY
+Use the desktop selection by default. Pass --key ID to override it for one request.
 Use mirra skill for the full guide.`
 
 func execute(args []string) (object, error) {
@@ -168,7 +173,7 @@ func execute(args []string) (object, error) {
 			return start()
 		case "stop":
 			return call("POST", "stop", object{}, "")
-		case "status", "keys", "workspaces", "jobs":
+		case "status", "keys", "current", "workspaces", "jobs":
 			return get(command)
 		case "styles":
 			if id != "" {
@@ -234,6 +239,10 @@ func execute(args []string) (object, error) {
 }
 
 func main() {
+	if !filepath.IsAbs(root) {
+		fmt.Fprintln(os.Stderr, `{"error":"无法定位 Windows 用户目录"}`)
+		os.Exit(1)
+	}
 	r, err := execute(os.Args[1:])
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetEscapeHTML(false)

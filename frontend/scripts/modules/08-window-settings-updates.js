@@ -83,10 +83,22 @@
             return window.appState.keys.find(k => k.id === window.appState.activeKeyId);
         }
 
+        let keySelection = Promise.resolve();
         function selectKey(id) {
-            window.appState.activeKeyId = id;
             closeKeySwitcher();
-            updateUI();
+            const api = window.pywebview?.api;
+            // Persist clicks in order so a late RPC cannot switch the account back.
+            keySelection = keySelection.then(async () => {
+                if (api?.set_active_key) {
+                    const saved = await api.set_active_key(id);
+                    if (!saved?.ok) throw new Error(saved?.error || '无法切换密钥');
+                }
+                if (window.appState.keys.some(key => key.id === id)) {
+                    window.appState.activeKeyId = id;
+                    updateUI();
+                }
+            }).catch(error => showToast(error.message, 'error'));
+            return keySelection;
         }
 
         function closeKeySwitcher() {

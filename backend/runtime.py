@@ -7,6 +7,7 @@ from .rpc import ControllerRpcClient, ControllerRpcServer
 from .controller import AppController
 from .web_api import WebApi
 from .agent_tools.server import LocalAgent
+from .user_state import DesktopSetupRequired, state_dir
 
 class BackgroundApp:
     def __init__(self, asset_cache: StaticAssetCache | None = None, *, headless=False) -> None:
@@ -21,6 +22,7 @@ class BackgroundApp:
             ui_hide_callback=self.hide_ui,
             import_environment=not headless,
         )
+        self.controller.visible = not headless
         self.controller.local_agent = LocalAgent(self.controller, background_only=lambda: self.headless)
         self.rpc_server = ControllerRpcServer(
             self.controller, self.rpc_address, self.rpc_authkey
@@ -39,10 +41,13 @@ class BackgroundApp:
     def start(self) -> None:
         self.rpc_server.start()
         self.controller.local_agent.initialize(self.headless)
-        threading.Thread(target=self._show_event_loop, name="show-window-event", daemon=True).start()
         if not self.headless:
             self.controller.start_workers()
             self.show_ui()
+        # The icon belongs to the background instance, even before the first
+        # WebView. Promoting a CLI instance to a desktop session keeps it.
+        self.controller.start_tray()
+        threading.Thread(target=self._show_event_loop, name="show-window-event", daemon=True).start()
 
     def _show_event_loop(self) -> None:
         while not self.controller.stopping.is_set():
@@ -362,6 +367,9 @@ class RemoteWebApi(WebApi):
     def add_key(self, name: str, value: str, base_url: str = "") -> dict[str, Any]:
         return self._remote("add_key", name, value, base_url)
 
+    def set_active_key(self, key_id: str) -> dict[str, Any]:
+        return self._remote("set_active_key", key_id)
+
     def delete_key(self, key_id: str) -> dict[str, Any]:
         return self._remote("delete_key", key_id)
 
@@ -514,7 +522,7 @@ def run_ui_process(rpc_address: str, rpc_authkey: bytes, restore_name: str = "")
 def main() -> None:
     if "--install-agent" in sys.argv:
         from .agent_tools.server import install
-        install(app_data_dir() / "agent")
+        install(state_dir() / "agent")
         return
     platform_module.startup_trace = StartupTrace(app_data_dir() / "startup.log")
     trace_startup(
@@ -526,12 +534,21 @@ def main() -> None:
     if mutex_handle is None:
         trace_startup("existing_instance_activated")
         return
-    background_app = BackgroundApp(StaticAssetCache(), headless="--agent-server" in sys.argv)
+    headless = "--agent-server" in sys.argv
     try:
-        background_app.start()
-        background_app.controller.stopping.wait()
+        try:
+            background_app = BackgroundApp(StaticAssetCache(), headless=headless)
+        except DesktopSetupRequired as exc:
+            trace_startup("desktop_setup_required")
+            if not headless:
+                ctypes.windll.user32.MessageBoxW(None, str(exc), "Mirra", 0x40)
+            return
+        try:
+            background_app.start()
+            background_app.controller.stopping.wait()
+        finally:
+            background_app.stop()
     finally:
-        background_app.stop()
         kernel32.CloseHandle(mutex_handle)
 
 

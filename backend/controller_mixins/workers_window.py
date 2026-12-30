@@ -22,7 +22,6 @@ class WorkersWindowMixin:
             update_window_maximized_bounds(self.window)
         self._set_window_corner(False)
         threading.Thread(target=self._refresh_loop, name="usage-refresh", daemon=True).start()
-        threading.Thread(target=self._start_tray, name="tray-initializer", daemon=True).start()
         threading.Thread(
             target=self._initial_refresh,
             name="initial-refresh",
@@ -236,6 +235,9 @@ class WorkersWindowMixin:
             trace_startup("devtools_open_failed", error=str(exc))
             return {"ok": False, "error": "无法打开开发者工具"}
 
+    def start_tray(self) -> None:
+        threading.Thread(target=self._start_tray, name="tray-initializer", daemon=True).start()
+
     def _start_tray(self) -> None:
         trace_startup("tray_init_started")
         try:
@@ -257,9 +259,17 @@ class WorkersWindowMixin:
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("退出", lambda _icon, _item: self.exit_app()),
             )
+
+            def show_when_ready(icon):
+                # CLI stop can arrive during icon initialization.
+                if self.stopping.is_set():
+                    icon.stop()
+                    return
+                icon.visible = True
+                trace_startup("tray_init_finished")
+
             self.tray = TrayIcon(APP_NAME, image, "DJYX_APITOOL", menu)
-            trace_startup("tray_init_finished")
-            self.tray.run()
+            self.tray.run(setup=show_when_ready)
         except Exception as exc:
             trace_startup("tray_init_failed", error=str(exc))
 

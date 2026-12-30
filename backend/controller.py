@@ -5,6 +5,7 @@ from .platform import *
 from .usage import *
 from .web_search import WebSearchService
 from .store import Store
+from .user_state import prepare_state
 from .client import EasyClinClient
 from .controller_mixins.window_state import WindowStateMixin
 from .controller_mixins.image_files import ImageFilesMixin
@@ -27,7 +28,7 @@ class AppController(WindowStateMixin, ImageFilesMixin, WorkersWindowMixin, Updat
     ) -> None:
         trace_startup("controller_init_started")
         self.asset_cache = asset_cache or StaticAssetCache()
-        self.store = Store(app_data_dir() / "api_tools.db")
+        self.store = Store(prepare_state(app_data_dir()) / "api_tools.db")
         self.restart_ready_path = os.environ.pop(RESTART_READY_ENV, "").strip()
         self.active_title_bar_mode = self.store.get_title_bar_mode()
         self.client = EasyClinClient()

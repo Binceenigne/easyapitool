@@ -150,14 +150,22 @@ def saved_profile(store, record):
     return {"defaultImage": "gpt-image-2" if "gpt-image-2" in ids else ids[0], "imageModels": ids}
 
 
-def keys(store):
+def keys(store, *, current_only=False):
     result = []
-    for row in store.list_key_records():
+    active = store.active_key_id()
+    if current_only:
+        rows = [store.get_key_record(active)] if active else []
+    else:
+        rows = store.list_key_records()
+    for row in rows:
+        if row is None:
+            continue
         profile = saved_profile(store, row)
         result.append(
             {
                 "id": row["id"],
                 "name": safe_text(row["name"]),
+                "active": row["id"] == active,
                 "host": urlsplit(row["base_url"]).hostname,
                 **{
                     k: profile[k]
@@ -237,8 +245,10 @@ def plan(controller, raw, provider, secret, *, dry=False):
     else:
         if secret:
             raise ValueError("临时密钥必须配合独立的 provider.baseUrl")
+        if "keyId" in task and not key:
+            raise ValueError("keyId 不能为空，使用当前密钥请省略该字段")
         if not key and not dry:
-            raise ValueError("请选择 keyId 或指定外部 API")
+            raise ValueError("未绑定密钥，请在 Mirra 添加密钥或指定外部 API")
         record = controller.store.get_key_record(key) if key else None
         if key and not record:
             raise ValueError("keyId 不存在")

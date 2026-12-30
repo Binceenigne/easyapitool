@@ -2512,7 +2512,7 @@ class ControllerTests(unittest.TestCase):
     def test_save_key_returns_state_from_sqlite_records(self):
         with tempfile.TemporaryDirectory() as temp, patch(
             "backend.controller.app_data_dir", return_value=Path(temp)
-        ), patch.object(app.Store, "import_environment_key"):
+        ), patch("backend.controller.prepare_state", return_value=Path(temp)), patch.object(app.Store, "import_environment_key"):
             controller = app.AppController(asset_cache=Mock())
             controller.client.fetch = Mock(return_value=(
                 {"status": "active", "usage": {"total": {"cost": 0}}},
@@ -2532,6 +2532,11 @@ class ControllerTests(unittest.TestCase):
             self.assertNotEqual(by_id[direct["activeKeyId"]]["value"], "sk-proj-test-fixture")
             reopened = app.AppController(asset_cache=Mock())
             self.assertEqual(reopened.get_state()["keys"], direct["state"]["keys"])
+            self.assertEqual(reopened.get_state()["activeKeyId"], direct["activeKeyId"])
+            self.assertTrue(app.WebApi(reopened).set_active_key(mirra["activeKeyId"])["ok"])
+            self.assertEqual(controller.get_state()["activeKeyId"], mirra["activeKeyId"])
+            self.assertFalse(controller.set_active_key("missing")["ok"])
+            self.assertEqual(reopened.delete_key(mirra["activeKeyId"])["state"]["activeKeyId"], direct["activeKeyId"])
 
     def test_reasoning_does_not_restart_an_exhausted_sdk_run(self):
         from backend.controller_mixins.image_reasoning import ImageReasoningMixin, ImageTaskContext
@@ -4039,6 +4044,35 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(settings.IsZoomControlEnabled)
         native_form.BeginInvoke.assert_called_once()
 
+    def test_cli_tray_opens_desktop_without_starting_a_second_icon(self):
+        from backend.runtime import BackgroundApp
+
+        for headless in (True, False):
+            with self.subTest(headless=headless), patch("backend.runtime.threading.Thread"), \
+                    patch("backend.runtime.multiprocessing.Process"), patch("backend.runtime.user32"):
+                background = BackgroundApp.__new__(BackgroundApp)
+                background.headless = headless
+                background.ui_lock = __import__("threading").Lock()
+                background.ui_process = None
+                background.restore_handle = 123
+                background.rpc_address = background.rpc_authkey = background.restore_name = "test"
+                background.rpc_server = Mock()
+                background.controller = Mock()
+                background.controller.stopping.is_set.return_value = False
+                with patch("backend.runtime.kernel32"):
+                    background.start()
+                    background.controller.local_agent.initialize.assert_called_once_with(headless)
+                    background.controller.start_tray.assert_called_once_with()
+                    if headless:
+                        background.controller.start_workers.assert_not_called()
+                        self.assertIsNone(background.ui_process)
+                    background.show_ui()
+                    background.show_ui()
+                    self.assertFalse(background.headless)
+                    self.assertIsNotNone(background.ui_process)
+                    background.controller.start_workers.assert_called_once_with()
+                    background.controller.start_tray.assert_called_once_with()
+
     def test_start_workers_confirms_restarted_application_is_ready(self):
         mock = __import__("unittest.mock").mock
         controller = app.AppController.__new__(app.AppController)
@@ -4054,8 +4088,8 @@ class ControllerTests(unittest.TestCase):
 
             self.assertEqual(ready.read_text(encoding="ascii"), str(__import__("os").getpid()))
 
-        self.assertEqual(thread.call_count, 3)
-        self.assertEqual(thread.return_value.start.call_count, 3)
+        self.assertEqual([call.kwargs["name"] for call in thread.call_args_list], ["usage-refresh", "initial-refresh"])
+        self.assertEqual(thread.return_value.start.call_count, 2)
         controller.check_for_updates.assert_called_once_with(manual=False)
 
     def test_mirra_update_uses_the_manifest_integrity_on_both_download_sources(self):
@@ -4774,6 +4808,7 @@ class ControllerTests(unittest.TestCase):
                 "complete_initialization",
                 "copy_generated_image",
                 "delete_key",
+                "set_active_key",
                 "delete_image_set",
                 "defer_update_restart",
                 "dismiss_update_prompt",
@@ -5525,6 +5560,7 @@ class ControllerTests(unittest.TestCase):
         }
         controller.store = SimpleNamespace(
             list_key_records=lambda: [record],
+            active_key_id=lambda: record["id"],
             latest_payload=lambda _key_id: payload,
             get_thresholds=lambda: {"warn": 25, "danger": 10, "critical": 5},
             get_rate_limit_progress_mode=lambda: "used",

@@ -8,6 +8,13 @@ from ..store import Store
 from ..client import EasyClinClient
 
 class SettingsMixin:
+    def set_active_key(self, key_id: str) -> dict[str, Any]:
+        try:
+            self.store.set_active_key(key_id)
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "activeKeyId": key_id}
+
     def delete_key(self, key_id: str) -> dict[str, Any]:
         self.store.delete_key(key_id)
         return {"ok": True, "state": self.get_state()}

@@ -29,7 +29,7 @@
         }
 
         window.applyBackendState = function(state) {
-            const previousActiveId = window.appState.activeKeyId;
+            const previousActiveId = window.appState.activeKeyId || state.activeKeyId;
             window.appState.keys = Array.isArray(state.keys) ? state.keys : [];
             window.appState.thresholds = state.thresholds || window.appState.thresholds;
             window.appState.rateLimitProgressMode = state.rateLimitProgressMode === 'used' ? 'used' : 'remaining';

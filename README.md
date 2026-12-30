@@ -1,6 +1,6 @@
 # API_TOOLS
 
-Windows 版的本机 AI 接口可在设置中启用。配套 [Mirra Skill](skills/mirra/SKILL.md) 包含 CLI、任务工作区与 HTTP 接口的完整说明。每次运行会将配套工具安装到当前用户的 `%LOCALAPPDATA%\API_TOOLS\agent`，无需修改 PATH。开发构建另需 Go 1.22 或更高版本。
+Windows 版的本机 AI 接口可在设置中启用。配套 [Mirra Skill](skills/mirra/SKILL.md) 包含 CLI、任务工作区与 HTTP 接口的完整说明。每次运行会将配套工具安装到当前用户的 `%USERPROFILE%\.mirra\agent`，无需修改 PATH。安装或更新方法见 Skill 内的「安装到 Codex」。在 Codex 中输入 `$mirra` 调用。命令行默认使用桌面选中的密钥，`mirra current` 查询当前账号，`mirra keys` 列出账号，`--key ID` 只对该次请求生效。开发构建另需 Go 1.22 或更高版本。
 
 Windows API 密钥额度监控工具。桌面壳使用 Python 3.12、pywebview（Edge WebView2）、SQLite、系统托盘和 Windows 通知。
 
@@ -33,7 +33,7 @@ Windows API 密钥额度监控工具。桌面壳使用 Python 3.12、pywebview�
 
 ## 本地数据
 
-数据库位于 `%LOCALAPPDATA%\API_TOOLS\api_tools.db`。流式 partial 过程图暂存在 `%LOCALAPPDATA%\API_TOOLS\image-generations\partials`。最终图片会按会话写入 Windows“图片”目录下的 `DJYX_APITOOL\sessions\<session-id>`：根目录的 `manifest.json` 保存提示词、轮次和参数，每个轮次目录分别保存原件与 JPEG 压缩预览。密钥不会以明文写入数据库或日志。启动阶段耗时记录在 `%LOCALAPPDATA%\API_TOOLS\startup.log`，用于区分单文件解包、WebView 首屏与首次网络刷新耗时。
+数据库位于 `%USERPROFILE%\.mirra\api_tools.db`。首次升级请从资源管理器打开新版客户端，桌面端会通过 SQLite 备份接口迁移原有数据库和任务记录，保留原件。MSIX 应用启动的进程只使用已经初始化的用户目录，避免导入虚拟化的旧记录。流式 partial 过程图暂存在 `%LOCALAPPDATA%\API_TOOLS\image-generations\partials`。最终图片会按会话写入 Windows“图片”目录下的 `DJYX_APITOOL\sessions\<session-id>`：根目录的 `manifest.json` 保存提示词、轮次和参数，每个轮次目录分别保存原件与 JPEG 压缩预览。密钥不会以明文写入数据库或日志。启动阶段耗时记录在 `%LOCALAPPDATA%\API_TOOLS\startup.log`，用于区分单文件解包、WebView 首屏与首次网络刷新耗时。
 
 ## 生图参数兼容性
 

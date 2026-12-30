@@ -43,7 +43,8 @@ class LocalToolsTests(unittest.TestCase):
         env = patch.dict(os.environ, LOCALAPPDATA=temp.name, NO_PROXY="127.0.0.1,localhost")
         env.start()
         self.addCleanup(env.stop)
-        self.controller = AppController(import_environment=False)
+        with patch("backend.controller.prepare_state", return_value=self.root / "API_TOOLS"):
+            self.controller = AppController(import_environment=False)
         self.controller._image_session_store = lambda: ImageSessionStore(self.root / "pictures")
         self.access = LocalAgent(self.controller, self.root / "agent", self.root / "outputs")
         self.access.start()
@@ -105,8 +106,19 @@ class LocalToolsTests(unittest.TestCase):
         self.assertEqual(self.api("skill")["skill"], skill_text())
         self.assertNotIn(self.access.server.token, PROMPT)
         self.assertEqual(
-            PROMPT.splitlines()[1:], [r'& "$env:LOCALAPPDATA\API_TOOLS\agent\mirra.exe" skill']
+            PROMPT.splitlines()[1:], [r'& "$HOME\.mirra\agent\mirra.exe" skill']
         )
+
+    def test_skill_bundle_keeps_metadata_and_icon_next_to_instructions(self):
+        from backend.agent_tools import server
+        original = server.resource_path
+        cli = self.root / "fixture.exe"
+        cli.write_bytes(b"cli")
+        with patch.object(server, "resource_path", side_effect=lambda name: cli if name == "build/agent/mirra.exe" else original(name)):
+            server.install(self.access.root)
+        for name in ("SKILL.md", "agents/openai.yaml", "assets/mirra.png"):
+            self.assertEqual((self.access.root / name).read_bytes(), original("skills/mirra/" + name).read_bytes())
+        self.assertTrue(self.api("status")["version"])
 
     def test_catalog_and_planning(self):
         self.assertEqual(len(self.api("styles")["styles"]), len(catalog()))
@@ -239,6 +251,50 @@ class LocalToolsTests(unittest.TestCase):
                 self.controller.list_image_sets()["sets"][0]["setId"],
                 result["tasks"][0]["result"]["setId"],
             )
+
+    def test_current_key_is_automatic_and_overridable_for_one_job(self):
+        upstream = self.provider(False)
+        store = self.controller.store
+        self.assertIsNone(self.api("current")["key"])
+        self.api("jobs", {"prompt": "海"}, 400)
+        first = store.add_key("first", "first-credential", upstream["baseUrl"])
+        second = store.add_key("current", "second-credential", upstream["baseUrl"])
+        self.controller.set_active_key(second)
+        self.assertEqual(self.api("status")["activeKeyId"], second)
+        current = self.api("current")
+        self.assertEqual(current["key"]["id"], second)
+        self.assertNotIn("first", json.dumps(current))
+        self.assertEqual([k["active"] for k in self.api("keys")["keys"]], [False, True])
+        data = {"prompt": "海", "requestId": "active-default"}
+        self.assertEqual(self.api("plan", data)["tasks"][0]["keyId"], second)
+        job = self.api("jobs", data, 202)
+        self.wait(job["id"])
+        self.assertEqual(self.received[-1][2], "Bearer second-credential")
+        override = self.api("jobs", {"prompt": "山", "keyId": first}, 202)
+        self.wait(override["id"])
+        self.assertEqual(self.received[-1][2], "Bearer first-credential")
+        self.assertEqual(store.active_key_id(), second)
+        self.api("jobs", {"prompt": "海", "keyId": "missing"}, 400)
+        self.api("jobs", {"prompt": "海", "keyId": ""}, 400)
+        store.delete_key(second)
+        self.assertEqual(self.api("current")["key"]["id"], first)
+        self.assertEqual(self.api("jobs", data, 202)["id"], job["id"])
+        self.assertEqual(len(self.received), 2)
+
+    def test_batch_key_snapshot_and_external_isolation(self):
+        store = self.controller.store
+        first, second = [store.add_key(name, name, "https://example.com/v1") for name in ("one", "two")]
+        self.controller.set_active_key(second)
+        with patch.object(store, "active_key_id", side_effect=[second, first]) as active:
+            batch = self.api("plan", {"tasks": [{"prompt": "甲"}, {"prompt": "乙"}, {"prompt": "丙", "keyId": first}]})
+            self.assertEqual([task["keyId"] for task in batch["tasks"]], [second, second, first])
+            active.assert_called_once()
+        self.api("workspaces/alt", {"defaults": {"keyId": first}}, method="PUT")
+        self.assertEqual(self.api("plan", {"workspace": "alt", "prompt": "灯"})["tasks"][0]["keyId"], first)
+        with patch.object(store, "active_key_id", side_effect=AssertionError("account access")):
+            self.api("plan", {"op": "compose", "prompt": "城市"})
+            plan = self.api("plan", {"prompt": "灯", "model": "external", "provider": {"baseUrl": "https://example.com"}})
+            self.assertIsNone(plan["tasks"][0]["keyId"])
 
     def test_external_batch(self):
         data = {

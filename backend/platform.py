@@ -1023,6 +1023,7 @@ RPC_METHODS = {
     "check_for_updates",
     "cancel_image_generation",
     "delete_key",
+    "set_active_key",
     "delete_image_set",
     "defer_update_restart",
     "dismiss_update_prompt",

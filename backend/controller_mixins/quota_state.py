@@ -270,6 +270,7 @@ class QuotaStateMixin:
         )
         return {
             "keys": keys,
+            "activeKeyId": self.store.active_key_id(),
             "thresholds": self.store.get_thresholds(),
             "rateLimitProgressMode": self.store.get_rate_limit_progress_mode(),
             "appVersion": APP_VERSION,
@@ -320,4 +321,5 @@ class QuotaStateMixin:
             error = record["last_error"]
             self.store.delete_key(key_id)
             return {"ok": False, "error": error}
+        self.store.set_active_key(key_id)
         return {"ok": True, "activeKeyId": key_id, "state": self.get_state()}

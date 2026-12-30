@@ -130,6 +130,26 @@ class Store:
         with self.lock, self.connect() as db:
             return db.execute("SELECT * FROM api_keys ORDER BY created_at").fetchall()
 
+    def active_key_id(self) -> str | None:
+        # Upgrades without a saved selection use the same first row as the UI.
+        with self.lock, self.connect() as db:
+            row = db.execute(
+                """SELECT id FROM api_keys
+                ORDER BY id=(SELECT value FROM settings WHERE name='active_key_id') DESC,
+                         created_at, rowid LIMIT 1"""
+            ).fetchone()
+        return row["id"] if row else None
+
+    def set_active_key(self, key_id: str) -> None:
+        with self.lock, self.connect() as db:
+            if not db.execute("SELECT 1 FROM api_keys WHERE id=?", (key_id,)).fetchone():
+                raise ValueError("密钥不存在，请刷新后重新选择")
+            db.execute(
+                """INSERT INTO settings(name,value) VALUES('active_key_id',?)
+                   ON CONFLICT(name) DO UPDATE SET value=excluded.value""",
+                (key_id,),
+            )
+
     def get_key_record(self, key_id: str) -> sqlite3.Row | None:
         with self.lock, self.connect() as db:
             return db.execute("SELECT * FROM api_keys WHERE id=?", (key_id,)).fetchone()
@@ -143,6 +163,7 @@ class Store:
     def delete_key(self, key_id: str) -> None:
         with self.lock, self.connect() as db:
             db.execute("DELETE FROM api_keys WHERE id=?", (key_id,))
+            db.execute("DELETE FROM settings WHERE name='active_key_id' AND value=?", (key_id,))
 
     def set_error(self, key_id: str, error: str | None) -> None:
         with self.lock, self.connect() as db:

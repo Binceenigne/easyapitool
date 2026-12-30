@@ -144,15 +144,26 @@ class Jobs:
             raise ValueError("临时密钥需要外部 API 地址")
         defaults = self.workspace(workspace)["defaults"]
         defaults.update(defaults_config(data.get("defaults", {})))
+        # Freeze the selection for this batch. Local-only operations and external
+        # providers should never consult the user's saved accounts.
+        active = None
+        resolved = False
         plans = []
         for i, row in enumerate(rows):
             if not isinstance(row, dict):
                 raise ValueError(f"第 {i + 1} 项需要 JSON 对象")
             try:
+                task = {"name": f"task-{i + 1}", **defaults, **row}
+                if not provider and "keyId" not in task and task.get("op", "generate") in ("generate", "polish", "pbr"):
+                    if not resolved:
+                        active = self.controller.store.active_key_id()
+                        resolved = True
+                    if active:
+                        task["keyId"] = active
                 plans.append(
                     plan(
                         self.controller,
-                        {"name": f"task-{i + 1}", **defaults, **row},
+                        task,
                         provider,
                         secret,
                         dry=dry,
