@@ -59,6 +59,46 @@ IMAGE_SIZES_BY_RATIO = {
 IMAGE_EXTENSIONS = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp", "GIF": ".gif"}
 
 
+def size_for(ratio: str, resolution: str, fixed: bool = False) -> str:
+    """Use the same native dimensions for the app, agent tools and auto composition."""
+    if ratio not in IMAGE_SIZES_BY_RATIO and ratio != "auto":
+        raise ValueError("未知画幅比例")
+    if resolution not in LONGEST_EDGES:
+        raise ValueError("resolution 仅支持 sd / hd / uhd")
+    if ratio == "auto":
+        return "auto"
+    if fixed:
+        sizes = {"1:1": "1024x1024", "3:2": "1536x1024", "2:3": "1024x1536"}
+        if ratio not in sizes or resolution != "sd":
+            raise ValueError("这个固定尺寸模型仅支持 sd 及 1:1、3:2、2:3")
+        return sizes[ratio]
+    w, h = map(int, ratio.split(":"))
+    edge = LONGEST_EDGES[resolution]
+    while True:
+        short = math.floor(edge * min(w, h) / max(w, h) / 16 + 0.5) * 16
+        if edge * short <= 8_294_400:
+            return f"{edge}x{short}" if w >= h else f"{short}x{edge}"
+        edge -= 16
+
+
+def smart_resolution(options: dict[str, Any], profile: dict[str, Any] | None) -> str:
+    # Old callers intentionally request upstream auto, without a planning call.
+    if options.get("smartSize") is not True or options.get("size", "auto") != "auto" or options.get("aspectRatio", "auto") != "auto":
+        return ""
+    profile = profile or {}
+    model = str(options.get("imageModel") or profile.get("defaultImage") or "gpt-image-2")
+    features = (profile.get("imageFeatures") or {}).get(model) or {}
+    builtin = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model) in IMAGE_MODEL_IDS
+    if features.get("sizeMode", "flexible" if builtin else "auto") != "flexible":
+        raise ValueError("当前模型不支持智能比例指定分辨率")
+    resolution = options.get("resolution")
+    if not isinstance(resolution, str) or resolution not in LONGEST_EDGES:
+        raise ValueError("请选择标清、高清或超清")
+    if LONGEST_EDGES[resolution] > int((profile.get("tier") or {}).get("maxResolution", 3840)):
+        raise ValueError("当前密钥档位未开放此分辨率")
+    return resolution
+
+
 def image_resolution_for_size(size: Any, selected: Any = "") -> str:
     """Describe a concrete request size without changing the request itself."""
     match = re.fullmatch(r"([1-9]\d{0,3})x([1-9]\d{0,3})", str(size or "").lower())

@@ -6,7 +6,7 @@ import json
 import ssl
 import threading
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator, Callable
+from typing import Any, AsyncIterator, Callable, Literal
 from urllib.parse import urlsplit
 
 from .model_limits import compacted_history, compaction_updates, resolve_model_policy
@@ -39,6 +39,7 @@ class AgentRequest:
     response_observer: Any = field(default=None, repr=False)
     final_output_feedback: Any = field(default=None, repr=False)
     reference_review_needed: Any = field(default=None, repr=False)
+    aspect_selection: Literal["", "only", "plan"] = ""
 
 
 def _dump(value: Any) -> Any:
@@ -248,6 +249,7 @@ async def run_agent_stream(request: AgentRequest, *, cancel_event: Any = None, t
         client = None
         try:
             from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig, Runner, WebSearchTool
+            from .composition import AspectChoice, AspectPlan, preview_text, unpack_turn
             from agents.lifecycle import RunHooks
             from agents.run_config import ModelInputData
             from openai import AsyncOpenAI
@@ -258,6 +260,12 @@ async def run_agent_stream(request: AgentRequest, *, cancel_event: Any = None, t
             if not request.base_url or not request.api_key or not request.model:
                 raise ValueError("Agent 缺少接口地址、密钥或模型配置")
             policy = resolve_model_policy(request.model, request.max_output_tokens)
+            output_type = {"": None, "only": AspectChoice, "plan": AspectPlan}[request.aspect_selection]
+            instructions = request.instructions
+            if output_type:
+                instructions += "\n在 aspectRatio 选择适合本次画面的宽高比。优先遵循用户明确的画幅，编辑时尽量沿用参考图，否则按主体和用途构图。"
+                if output_type is AspectPlan:
+                    instructions += "其余要求的完整结果写入 text，画幅参数不写入生图提示词。"
 
             def context_metadata() -> dict[str, Any]:
                 return {**policy.metadata, "lastRequestInputTokens": state["last_input_tokens"],
@@ -288,6 +296,7 @@ async def run_agent_stream(request: AgentRequest, *, cancel_event: Any = None, t
                         state["attempt"], state["attempts"] = attempt, state["attempts"] + 1
                         await emit({"type": "turn_started", "turn": turn, "attempt": attempt, "maxAttempts": maximum, "reset": attempt > 1})
                         buffered, response = [], None
+                        partial_text = published = ""
                         stream = super().stream_response(*args, **kwargs)
                         try:
                             async for event in stream:
@@ -295,7 +304,16 @@ async def run_agent_stream(request: AgentRequest, *, cancel_event: Any = None, t
                                 buffered.append(event)
                                 kind = getattr(event, "type", "")
                                 if kind == "response.output_text.delta":
-                                    await emit({"type": "text_delta", "delta": event.delta, "turn": turn, "attempt": attempt})
+                                    delta = event.delta
+                                    if output_type is AspectChoice:
+                                        continue
+                                    if output_type is AspectPlan:
+                                        partial_text += delta
+                                        text = preview_text(partial_text)
+                                        if not text.startswith(published) or text == published:
+                                            continue
+                                        delta, published = text[len(published):], text
+                                    await emit({"type": "text_delta", "delta": delta, "turn": turn, "attempt": attempt})
                                 elif kind in {"response.web_search_call.in_progress", "response.web_search_call.searching"}:
                                     await web_started(str(getattr(event, "item_id", "")), turn, attempt)
                                 elif kind == "response.web_search_call.completed":
@@ -322,20 +340,21 @@ async def run_agent_stream(request: AgentRequest, *, cancel_event: Any = None, t
                             if response is None:
                                 raise ConnectionError("Agent 响应中断，未收到完整完成事件")
                             await finish_response_web(response, turn, attempt)
+                            validated = unpack_turn(output_type, response) if output_type else response
                             if request.validate_output is not None:
-                                request.validate_output(response)
+                                request.validate_output(validated)
                             if request.response_observer is not None:
                                 request.response_observer(response)
                             updates = compaction_updates(response.get("output") or [])
                             state["compaction_updates"].update(updates)
                             state["compaction_count"] += len(updates)
                             state["last_input_tokens"] = (response.get("usage") or {}).get("input_tokens")
-                            state["responses"].append(response)
+                            state["responses"].append(validated)
                             if updates:
                                 await emit({"type": "context_compacted", "turn": turn, "attempt": attempt,
                                             "count": len(updates), "modelContext": context_metadata()})
                             await emit({"type": "turn_completed", "turn": turn, "attempt": attempt,
-                                        "usage": response.get("usage") or {}, "response": _public_response(response),
+                                        "usage": response.get("usage") or {}, "response": _public_response(validated),
                                         "modelContext": context_metadata(), **statistics()})
                             for event in buffered:
                                 sdk_event = _sdk_event(event)
@@ -395,7 +414,9 @@ async def run_agent_stream(request: AgentRequest, *, cancel_event: Any = None, t
                 parallel_tool_calls=True, reasoning=Reasoning(effort=request.effort) if request.effort else None,
                 tool_choice=request.tool_choice, response_include=includes or None,
                 extra_body={"max_tool_calls": 3} if request.web_search_enabled else None)
-            agent = Agent(name="Mirra visual planner", instructions=request.instructions, model=RetryingResponsesModel(request.model, client), model_settings=settings, tools=model_tools)
+            agent = Agent(name="Mirra visual planner", instructions=instructions, output_type=output_type,
+                          model=RetryingResponsesModel(request.model, client), model_settings=settings, tools=model_tools)
+            selected_aspect = ""
             turn_budget = max(1, min(32, request.max_turns))
             next_input = compacted_history(request.input) if isinstance(request.input, list) else request.input
             accepted_before_review = ""
@@ -411,9 +432,15 @@ async def run_agent_stream(request: AgentRequest, *, cancel_event: Any = None, t
                     async for _ in result.stream_events():
                         check_cancelled(cancel_event)
                     check_cancelled(cancel_event)
-                    text = str(result.final_output or "").strip()
+                    final = result.final_output
+                    if output_type and not isinstance(final, output_type):
+                        raise RuntimeError("智能比例没有返回有效画幅")
+                    text = (final.text if isinstance(final, AspectPlan) else final.aspectRatio
+                            if isinstance(final, AspectChoice) else str(final or "")).strip()
                     if not text:
                         raise RuntimeError("Agent 没有返回完整结果")
+                    if output_type:
+                        selected_aspect = final.aspectRatio
                 except Exception:
                     check_cancelled(cancel_event)
                     if not accepted_before_review:
@@ -451,7 +478,11 @@ async def run_agent_stream(request: AgentRequest, *, cancel_event: Any = None, t
                                 usage[key][detail_key] = usage[key].get(detail_key, 0) + detail_value
             usage["requests"] = len(raw_usage)
             combined = {"output": [item for response in state["responses"] for item in response.get("output") or []]}
-            await emit({"type": "result", "text": text, "usage": usage, "webSearchUsed": state["web"], "attempts": state["attempts"], "responseId": state["responses"][-1].get("id") if state["responses"] else None, "responses": [_public_response(response) for response in state["responses"]], "sources": _sources(combined), "webImages": _web_images(combined), "modelContext": context_metadata(), **statistics()})
+            await emit({"type": "result", "text": text, "usage": usage, "webSearchUsed": state["web"],
+                        **({"aspectRatio": selected_aspect} if selected_aspect else {}),
+                        "attempts": state["attempts"], "responseId": state["responses"][-1].get("id") if state["responses"] else None,
+                        "responses": [_public_response(response) for response in state["responses"]], "sources": _sources(combined),
+                        "webImages": _web_images(combined), "modelContext": context_metadata(), **statistics()})
         except (AgentCancelled, asyncio.CancelledError) as error:
             details = failure_details(AgentCancelled("任务已取消"), "agent", max(1, state["attempt"]), maximum, (request.api_key,))
             await fail_running_tools(details)

@@ -52,27 +52,29 @@ def choose_reasoning_pair(
     if not isinstance(profile, dict):
         return preferred_model, preferred_effort
     tier = profile.get("tier")
+    utility = purpose in {"continuation", "composition"}
     if isinstance(tier, dict):
         flag = "promptPolish" if purpose == "polish" else "imageEditing"
-        if not tier.get(flag):
+        if purpose != "composition" and not tier.get(flag):
             raise ValueError("当前密钥档位未开放" + ("提示词润色" if purpose == "polish" else "图片续作"))
     else:
         tier = None
-    explicit = profile.get(purpose)
-    if purpose == "continuation" and isinstance(explicit, dict):
+    explicit = profile.get("continuation" if utility else purpose)
+    if utility and isinstance(explicit, dict):
         # The gateway publishes this exact utility pair for basic image
         # editing. It is separate from the models/depths users may select for
         # planning; never substitute a caller-preferred pair here.
         model, effort = str(explicit.get("model") or ""), str(explicit.get("effort") or "")
-        capabilities = (profile.get("reasoningCapabilities") or {}).get(model) or {}
-        supported = capabilities.get("efforts")
+        # Selectable effort lists are filtered by tier. The server checks
+        # this separate global preset against the model's native capabilities.
         if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", model)
-                or effort not in ("", *EFFORT_ORDER)
-                or supported and effort and effort not in supported):
-            raise ValueError("网关未配置有效的图片续作模型和深度")
+                or effort not in ("", *EFFORT_ORDER)):
+            raise ValueError("网关未配置有效的智能比例与续作模型")
         return model, effort
-    if purpose == "continuation" and tier is not None:
-        raise ValueError("网关尚未下发图片续作的模型配置")
+    if utility:
+        if tier is not None:
+            raise ValueError("网关尚未下发智能比例与续作配置，请刷新密钥或选择固定比例")
+        return preferred_model, preferred_effort
     slots = profile.get("reasoning") or {}
     order = ("terra", "luna", "sol") if purpose == "polish" else ("luna", "terra", "sol")
     candidates: list[tuple[str, str]] = []

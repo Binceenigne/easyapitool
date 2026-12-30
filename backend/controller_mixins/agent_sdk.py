@@ -31,6 +31,17 @@ def run_prompt_agent(controller: Any, record: Any, secret: str, prompt: str,
     started = time.perf_counter()
     config = dict(reasoning_config or resolve_image_reasoning_config(reasoning_mode))
     model, effort = str(config["model"]), str(config["effort"])
+    selection = config.get("aspect_selection", "")
+    if selection == "only":
+        # A single small decision per set. Do not send the prompt for rewriting.
+        request = AgentRequest(base_url=record["base_url"], api_key=secret, model=model, effort=effort,
+            mode="composition", aspect_selection="only", max_turns=1, max_attempts=max_attempts("agent"),
+            instructions="只选择本次图片的构图比例，不改写提示词。",
+            input=controller._agent_input(prompt, image_paths[:1]))
+        result = controller._run_sdk_agent(request, cancel_event=getattr(task_context, "cancel_event", None))
+        return {"prompt": prompt, "summary": "", "model": model, "reasoningEffort": effort,
+                "reasoningUsage": response_usage_metrics(result, model), "aspectRatio": result.get("aspectRatio"),
+                "reasoningDurationMs": max(1, round((time.perf_counter() - started) * 1000))}
     attached_paths = {path.resolve() for path in image_paths}
     visible = [asset for asset in visible_assets or [] if Path(str(asset.get("path") or "")).resolve() in attached_paths]
     workspace: ImageWorkspaceSession | None = None
@@ -184,7 +195,8 @@ def run_prompt_agent(controller: Any, record: Any, secret: str, prompt: str,
         web_search_enabled=web_search_enabled, web_image_search_enabled=web_search_enabled and inspect_limit > 0,
         web_image_max_results=max(1, inspect_limit), max_turns=total_budget,
         max_attempts=max_attempts("agent"),
-        validate_output=validate_final, response_observer=references.observe if web_search_enabled else None,
+        aspect_selection=selection, validate_output=validate_final,
+        response_observer=references.observe if web_search_enabled else None,
         reference_review_needed=lambda: adoption_limit() > 0 and not references.adopted
         and (not references.candidates or bool(references.inspected)))
     result = controller._run_sdk_agent(request, cancel_event=getattr(task_context, "cancel_event", None), tools=tools, on_event=progress)
@@ -206,5 +218,6 @@ def run_prompt_agent(controller: Any, record: Any, secret: str, prompt: str,
         **{name: int(result.get(name) or 0) for name in STAT_FIELDS},
     }
     emit("react_completed", **values)
-    return {**values, "webCandidates": references.adopted, "inspectedCandidates": references.inspected_candidates,
+    return {**values, "aspectRatio": result.get("aspectRatio"),
+            "webCandidates": references.adopted, "inspectedCandidates": references.inspected_candidates,
             "webSelectionRationale": references.rationale, "continuationPlan": workspace.plan if workspace else None}

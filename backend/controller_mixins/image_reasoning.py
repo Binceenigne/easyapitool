@@ -6,7 +6,7 @@ from ..usage import *
 from ..web_search import WebSearchService
 from ..store import Store
 from ..client import EasyClinClient
-from ..image_editor import image_resolution_for_size
+from ..image_editor import image_resolution_for_size, size_for, smart_resolution
 from ..transport import UnsentConnectionError, abort_response
 from mirra_agents import AgentRequest, AgentRunFailure, run_agent
 from mirra_agents.retry import AgentCancelled, failure_details, max_attempts, retry_sync
@@ -442,6 +442,7 @@ class ImageReasoningMixin:
             reasoning_config = apply_reasoning_profile(
                 profile, reasoning_mode, reasoning_config, resolve_image_reasoning_config("flash"),
             )
+            smart = smart_resolution(clean_options, profile)
             if continuation_enabled and isinstance(profile, dict):
                 tier = profile.get("tier") or {}
                 if tier and not tier.get("imageEditing"):
@@ -450,15 +451,20 @@ class ImageReasoningMixin:
             return {"ok": False, "error": str(exc)}
         # Continue through the same Agent core, including Instant's short,
         # non-expanding edit path. No separate router or pre-description pass.
-        if continuation_enabled and reasoning_config is None:
+        if reasoning_mode == "instant" and (continuation_enabled or smart):
             basic = resolve_image_reasoning_config("flash")
             try:
-                main_model, main_effort = choose_reasoning_pair(profile, basic["model"], basic["effort"], purpose="continuation")
+                main_model, main_effort = choose_reasoning_pair(
+                    profile, IMAGE_CONTINUATION_PLANNER_MODEL, IMAGE_CONTINUATION_PLANNER_EFFORT,
+                    purpose="continuation" if continuation_enabled else "composition",
+                )
             except ValueError as exc:
                 return {"ok": False, "error": str(exc)}
             reasoning_config = {**basic, "mode": "instant", "model": main_model, "effort": main_effort,
                 "max_turns": 1, "max_references": 0, "visual_search_results": 0,
                 "depth": "即时继续编辑：只处理当前要求和必要素材，保持用户原始提示词，不扩写、不反思。"}
+        if smart and reasoning_config is not None:
+            reasoning_config["aspect_selection"] = "only" if reasoning_mode == "instant" and not continuation_enabled else "plan"
         use_reasoning = reasoning_config is not None
         requested_web_search = clean_options.get("webSearchEnabled")
         web_search_enabled = (
@@ -656,6 +662,11 @@ class ImageReasoningMixin:
                     task_context,
                     reasoning_config,
                 )
+                if smart:
+                    chosen = agent_result.get("aspectRatio")
+                    if not isinstance(chosen, str) or not chosen or chosen == "auto":
+                        raise ValueError("智能比例没有返回有效画幅，请重试或选择固定比例")
+                    clean_options["size"] = size_for(chosen, smart)
                 final_prompt = str(agent_result["prompt"])
                 reasoning_summary = str(agent_result["summary"])
                 reasoning_model = str(agent_result["model"])

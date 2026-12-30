@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import json
-import math
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from PIL import Image
 
-from ..image_editor import IMAGE_SIZES_BY_RATIO
 from ..pixel_grid import LONGEST_EDGES, pixel_grid_options, prepare_pixel_grid_outputs
 from ..platform import resource_path
 
@@ -97,27 +95,6 @@ def compose(prompt: str, selected: list) -> dict[str, Any]:
         "needsAgent": bool(instructions),
         "instructions": instructions,
     }
-
-
-def size_for(ratio, resolution, fixed=False):
-    if ratio not in IMAGE_SIZES_BY_RATIO and ratio != "auto":
-        raise ValueError("未知画幅比例")
-    if resolution not in LONGEST_EDGES:
-        raise ValueError("resolution 仅支持 sd / hd / uhd")
-    if ratio == "auto":
-        return "auto"
-    if fixed:
-        sizes = {"1:1": "1024x1024", "3:2": "1536x1024", "2:3": "1024x1536"}
-        if ratio not in sizes or resolution != "sd":
-            raise ValueError("这个固定尺寸模型仅支持 sd 及 1:1、3:2、2:3")
-        return sizes[ratio]
-    w, h = map(int, ratio.split(":"))
-    edge = LONGEST_EDGES[resolution]
-    while True:
-        short = math.floor(edge * min(w, h) / max(w, h) / 16 + 0.5) * 16
-        if edge * short <= 8_294_400:
-            return f"{edge}x{short}" if w >= h else f"{short}x{edge}"
-        edge -= 16
 
 
 @lru_cache(maxsize=1)

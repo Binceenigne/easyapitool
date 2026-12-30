@@ -23,10 +23,11 @@ from ..image_editor import (
     ImageGenerationClient,
     ImageGenerationService,
     prepare_image_generation,
+    size_for,
 )
 from ..pixel_grid import LONGEST_EDGES, pixel_grid_options
 from ..prompt_targets import apply_reasoning_profile, permits
-from .recipes import LOCAL, compose, gray_orm, local_tool, map_prompt, size_for
+from .recipes import LOCAL, compose, gray_orm, local_tool, map_prompt
 
 FIELDS = set(
     "op name prompt refs styles keyId model quality complexity ratio size resolution count "

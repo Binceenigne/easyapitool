@@ -99,7 +99,7 @@ class WorkspaceToolsTests(unittest.IsolatedAsyncioTestCase):
 
 
 class MainAgentContinuationTests(unittest.TestCase):
-    def exercise(self, *, replace_selection=False, sibling=False, profile=None):
+    def exercise(self, *, replace_selection=False, sibling=False, profile=None, smart=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             parent = root / "parent.png"; uploaded = root / "upload.png"; final = root / "final.png"
@@ -132,7 +132,11 @@ class MainAgentContinuationTests(unittest.TestCase):
                 if len(bodies) == 1 and sibling:
                     return sse_response("", [{"type": "function_call", "id": "fc-list", "call_id": "call-list", "status": "completed",
                         "name": "list_image_workspace", "arguments": '{"kind":"assets","offset":0,"limit":50}'}])
-                return sse_response("已继续处理。\n<<<FINAL_PROMPT>>>Agent proposed a rewritten prompt")
+                text = "已继续处理。\n<<<FINAL_PROMPT>>>Agent proposed a rewritten prompt"
+                if smart:
+                    self.assertEqual(body["text"]["format"]["type"], "json_schema")
+                    return sse_response(json.dumps({"aspectRatio": "9:16", "text": text}))
+                return sse_response(text)
             def sdk(request, **kwargs):
                 request.http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
                 return run_agent(request, **kwargs)
@@ -143,7 +147,8 @@ class MainAgentContinuationTests(unittest.TestCase):
             controller.image_generator = SimpleNamespace(generate=generate)
             with patch.object(image_files, "generated_pictures_dir", return_value=root / "Pictures"), patch.object(image_reasoning, "app_data_dir", return_value=root / "data"):
                 result = controller.generate_image("key", "let her enter a rainy station", [str(uploaded)], {
-                    "requestId": "child", "sessionId": "world", "parentSetId": "parent", "continuation": True, "reasoningMode": "instant"}, events.append)
+                    "requestId": "child", "sessionId": "world", "parentSetId": "parent", "continuation": True, "reasoningMode": "instant",
+                    **({"smartSize": True, "resolution": "uhd"} if smart else {})}, events.append)
             self.assertTrue(result["ok"], result.get("error"))
             self.assertEqual(result["reasoningMode"], "instant")
             self.assertEqual(next(event for event in events if event["type"] == "react_started")["mode"], "instant")
@@ -161,6 +166,16 @@ class MainAgentContinuationTests(unittest.TestCase):
         self.assertEqual(len(bodies), 1)
         self.assertEqual(result["operation"], "edit")
         self.assertEqual(len(requests[0].image_paths), 2)
+
+    def test_smart_continuation_uses_the_existing_turn_and_unmodified_prompt(self):
+        profile = ContinuationUtilityTests.profile()
+        profile["continuation"] = {"model": "gpt-6.1-terra", "effort": "low"}
+        result, bodies, requests, _ = self.exercise(profile=profile, smart=True)
+        self.assertEqual(len(bodies), 1)
+        self.assertEqual(bodies[0]["model"], "gpt-6.1-terra")
+        self.assertEqual(requests[0].fields["size"], "2160x3840")
+        self.assertEqual(result["size"], "2160x3840")
+        self.assertNotIn("aspectRatio", result["reasoningSummary"])
 
     def test_main_agent_can_explicitly_replace_default_uploaded_references(self):
         result, bodies, requests, _ = self.exercise(replace_selection=True)

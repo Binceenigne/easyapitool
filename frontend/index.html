@@ -209,7 +209,7 @@
                                     <section id="imageAspectRatioSection" class="image-control-section">
                                         <span tabindex="0" data-image-tip="选择图片的宽高比。支持自定义尺寸时，固定比例与分辨率一起确定输出尺寸；较早的模型只接受标准尺寸。">比例</span>
                                         <div id="imageAspectRatioButtons" class="image-aspect-options" role="radiogroup" aria-label="图片比例">
-                                            <button type="button" class="is-active" data-ratio="auto" data-image-tip="智能比例。由模型分配宽高；选固定比例后，才按所选分辨率计算尺寸。" aria-pressed="true" onclick="setImageAspectRatio('auto')"><i data-lucide="scan" aria-hidden="true"></i><span>智能</span></button>
+                                            <button type="button" class="is-active" data-ratio="auto" data-image-tip="根据提示词和参考图自动选择画幅，按所选分辨率生成。Instant 会使用轻量模型判断比例，续作复用已有规划。" aria-pressed="true" onclick="setImageAspectRatio('auto')"><i data-lucide="scan" aria-hidden="true"></i><span>智能</span></button>
                                             <button type="button" data-ratio="9:16" data-image-tip="竖屏全屏比例，适合短视频封面和手机壁纸。" aria-pressed="false" onclick="setImageAspectRatio('9:16')"><i data-lucide="rectangle-vertical" aria-hidden="true"></i><span>9:16</span></button>
                                             <button type="button" data-ratio="2:3" data-image-tip="经典竖幅照片比例，适合人像和印刷海报。" aria-pressed="false" onclick="setImageAspectRatio('2:3')"><i data-lucide="rectangle-vertical" aria-hidden="true"></i><span>2:3</span></button>
                                             <button type="button" data-ratio="3:4" data-image-tip="偏紧凑的竖版比例，适合人物和竖版产品图。" aria-pressed="false" onclick="setImageAspectRatio('3:4')"><i data-lucide="rectangle-vertical" aria-hidden="true"></i><span>3:4</span></button>
@@ -951,10 +951,10 @@
     <script src="vendor/lucide/lucide.min.js"></script>
     <script src="scripts/modules/00-core-ui.js?v=2"></script>
     <script src="scripts/modules/01-app-state.js?v=5"></script>
-    <script src="scripts/modules/02-image-controls.js?v=19"></script>
+    <script src="scripts/modules/02-image-controls.js?v=20"></script>
     <script src="scripts/modules/03-image-reasoning.js?v=8"></script>
     <script src="scripts/modules/04-image-stream-rendering.js?v=6"></script>
-    <script src="scripts/modules/05-image-events-sessions.js?v=14"></script>
+    <script src="scripts/modules/05-image-events-sessions.js?v=15"></script>
     <script src="scripts/modules/06-backend-bridge.js?v=3"></script>
     <script src="scripts/modules/07-page-initializer.js?v=6"></script>
     <script src="scripts/modules/08-window-settings-updates.js?v=6"></script>
@@ -963,7 +963,7 @@
     <script src="scripts/modules/11-theme-bootstrap.js?v=2"></script>
     <script src="scripts/visual-skill-catalog.js?v=17"></script>
     <script src="scripts/pbr-renderer.js?v=5"></script>
-    <script src="scripts/pbr-workflow.js?v=7"></script>
+    <script src="scripts/pbr-workflow.js?v=8"></script>
     <script src="scripts/pbr-studio.js?v=7"></script>
     <script src="scripts/visual-skills.js?v=15"></script>
     <script src="scripts/modules/12-bootstrap.js?v=1"></script>
